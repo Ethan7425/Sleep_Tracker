@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111827">
+    <title>Sleep Tracker</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero-card" aria-live="polite">
+        <div class="top-row">
+          <div>
+            <p class="eyebrow">Tonight</p>
+            <h1 id="stateTitle">Ready to sleep?</h1>
+          </div>
+          <div class="time-pill" id="currentTime">--:--</div>
+        </div>
+
+        <div id="idleView" class="state-panel">
+          <p class="muted">If you sleep now, waking up later gives you:</p>
+          <div class="prediction-grid" id="predictionGrid"></div>
+          <button class="primary-button pulse-ready" id="startSleepButton" type="button">
+            Start sleep
+          </button>
+          <details class="manual-panel">
+            <summary>Add sleep manually</summary>
+            <label>
+              Sleep start
+              <input id="manualStart" type="datetime-local">
+            </label>
+            <label>
+              Wake time
+              <input id="manualWake" type="datetime-local">
+            </label>
+            <button class="secondary-button" id="manualReviewButton" type="button">
+              Continue
+            </button>
+          </details>
+        </div>
+
+        <div id="activeView" class="state-panel hidden">
+          <div class="sleep-orb" aria-hidden="true"></div>
+          <div class="session-stats">
+            <div>
+              <span class="stat-label">Started</span>
+              <strong id="startedAt">--:--</strong>
+            </div>
+            <div>
+              <span class="stat-label">So far</span>
+              <strong id="currentDuration">0h 00m</strong>
+            </div>
+          </div>
+          <button class="primary-button end-button" id="endSleepButton" type="button">
+            End sleep
+          </button>
+        </div>
+
+        <div id="qualityView" class="state-panel hidden">
+          <p class="result-line">You slept <strong id="endedDuration">--</strong></p>
+
+          <details class="correction-panel">
+            <summary>Adjust times or add a note</summary>
+            <label>
+              Sleep start
+              <input id="startCorrection" type="datetime-local">
+            </label>
+            <label>
+              Wake time
+              <input id="wakeCorrection" type="datetime-local">
+            </label>
+            <label>
+              Note
+              <input id="noteInput" type="text" maxlength="80" placeholder="late coffee, workout, woke once">
+            </label>
+            <div class="tag-panel" aria-label="Sleep tags">
+              <span>Tags</span>
+              <div class="tag-grid" id="tagGrid"></div>
+            </div>
+          </details>
+
+          <p class="question">How was your sleep?</p>
+          <div class="quality-grid" id="qualityGrid"></div>
+          <p class="status-text" id="saveStatus"></p>
+        </div>
+
+        <div id="confirmationCard" class="confirmation-card hidden">
+          <strong>Saved to your sleep log</strong>
+          <span>Your dashboard has been updated.</span>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <label for="goalInput">Sleep goal</label>
+        <div class="goal-control">
+          <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
+          <span>hours</span>
+        </div>
+      </section>
+
+      <section class="dashboard-card">
+        <div class="section-heading">
+          <p class="eyebrow">Dashboard</p>
+          <h2>Recent sleep</h2>
+        </div>
+
+        <div id="dashboardLoading" class="muted">Loading sleep entries...</div>
+        <div id="dashboardError" class="warning hidden"></div>
+
+        <div id="dashboardContent" class="hidden">
+          <div class="summary-grid">
+            <article class="metric-card">
+              <span>Last sleep</span>
+              <strong id="lastDuration">--</strong>
+              <small id="lastMeta">--</small>
+            </article>
+            <article class="metric-card">
+              <span>7-day average</span>
+              <strong id="averageDuration">--</strong>
+              <small id="averageMeta">--</small>
+            </article>
+          </div>
+
+          <article class="goal-card">
+            <span>Compared with goal</span>
+            <strong id="goalComparison">--</strong>
+          </article>
+
+          <section class="week-panel" aria-labelledby="weekTitle">
+            <div class="section-heading compact-heading">
+              <div>
+                <p class="eyebrow">This week</p>
+                <h2 id="weekTitle">Consistency</h2>
+              </div>
+              <span id="weekLoggedCount">--</span>
+            </div>
+            <div class="week-grid">
+              <article>
+                <span>Typical bedtime</span>
+                <strong id="typicalBedtime">--</strong>
+                <small id="bedtimeRange">--</small>
+              </article>
+              <article>
+                <span>Typical wake</span>
+                <strong id="typicalWake">--</strong>
+                <small id="wakeRange">--</small>
+              </article>
+              <article>
+                <span>Sleep debt</span>
+                <strong id="sleepDebt">--</strong>
+                <small id="goalHitCount">--</small>
+              </article>
+            </div>
+          </section>
+
+          <div class="mini-chart" id="lastSevenList"></div>
+
+          <section class="heatmap-panel" aria-labelledby="heatmapTitle">
+            <div class="heatmap-heading">
+              <div>
+                <span class="mini-label">Calendar</span>
+                <h3 id="heatmapTitle">Sleep months</h3>
+              </div>
+              <span id="heatmapRange" class="heatmap-range">Monthly</span>
+            </div>
+            <div class="heatmap-scroll" aria-label="Monthly sleep calendar">
+              <div class="heatmap-grid" id="sleepHeatmap"></div>
+            </div>
+            <p class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</p>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span><i class="level-0"></i>No data</span>
+              <span><i class="level-1"></i>&lt;5h</span>
+              <span><i class="level-2"></i>5-7h</span>
+              <span><i class="level-3"></i>7-goal</span>
+              <span><i class="level-4"></i>Goal</span>
+            </div>
+          </section>
+
+          <p class="insight" id="insightText">Add a sleep entry to see insights.</p>
+        </div>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>

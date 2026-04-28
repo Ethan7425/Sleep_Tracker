@@ -11,15 +11,18 @@
     <main class="app-shell">
       <section class="hero-card" aria-live="polite">
         <div class="top-row">
-          <div>
+          <div class="hero-title-block">
             <p class="eyebrow">Tonight</p>
             <h1 id="stateTitle">Ready to sleep?</h1>
           </div>
-          <div class="time-pill" id="currentTime">--:--</div>
+          <div class="top-actions">
+            <div class="time-pill" id="currentTime">--:--</div>
+            <button class="icon-button" id="settingsButton" type="button" aria-label="Open settings">⚙</button>
+          </div>
         </div>
 
         <div id="idleView" class="state-panel">
-          <p class="muted">If you sleep now, waking up later gives you:</p>
+          <p class="muted">If you sleep now and wake at 08:00:</p>
           <div class="prediction-grid" id="predictionGrid"></div>
           <button class="primary-button pulse-ready" id="startSleepButton" type="button">
             Start sleep
@@ -89,13 +92,37 @@
           <strong>Saved to your sleep log</strong>
           <span>Your dashboard has been updated.</span>
         </div>
+
+        <div id="wakeRoutineCard" class="wake-routine-card hidden">
+          <div class="wake-routine-heading">
+            <span>Morning reset</span>
+            <strong>No screen until breakfast and skincare.</strong>
+          </div>
+          <div class="wake-routine-list" id="wakeRoutineList"></div>
+          <p class="wake-routine-status" id="wakeRoutineStatus">Tick each one, then leave the phone here.</p>
+        </div>
       </section>
 
-      <section class="settings-card">
-        <label for="goalInput">Sleep goal</label>
-        <div class="goal-control">
-          <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
-          <span>hours</span>
+      <section class="settings-card settings-popover hidden" id="settingsPopover" aria-label="Settings">
+        <div class="settings-popover-top">
+          <strong>Settings</strong>
+          <button class="icon-button" id="closeSettingsButton" type="button" aria-label="Close settings">×</button>
+        </div>
+        <div class="settings-grid">
+          <div>
+            <label for="goalInput">Sleep goal</label>
+            <div class="goal-control">
+              <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
+              <span>hours</span>
+            </div>
+          </div>
+          <div>
+            <span class="setting-label">Theme</span>
+            <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme">
+              <button type="button" data-theme="classic">Classic</button>
+              <button type="button" data-theme="retro">Retro</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -150,6 +177,29 @@
                 <span>Sleep debt</span>
                 <strong id="sleepDebt">--</strong>
                 <small id="goalHitCount">--</small>
+              </article>
+            </div>
+
+            <div class="trend-grid">
+              <article class="regularity-card">
+                <span>Regularity</span>
+                <strong id="regularityScore">--</strong>
+                <small id="regularityMeta">--</small>
+              </article>
+              <article>
+                <span>Sleep trend</span>
+                <strong id="sleepTrend">--</strong>
+                <small>vs previous 7</small>
+              </article>
+              <article>
+                <span>Bedtime trend</span>
+                <strong id="bedtimeTrend">--</strong>
+                <small>vs previous 7</small>
+              </article>
+              <article>
+                <span>Wake trend</span>
+                <strong id="wakeTrend">--</strong>
+                <small>vs previous 7</small>
               </article>
             </div>
           </section>

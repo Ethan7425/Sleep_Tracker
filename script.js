@@ -2,7 +2,13 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwc0-iZCDIYnj0UpBqsz
 
 const SESSION_KEY = "sleepSession";
 const GOAL_KEY = "sleepGoalHours";
+const THEME_KEY = "sleepTheme";
 const DEFAULT_GOAL_HOURS = 8;
+
+// DEBUG AUTO-REFRESH:
+// Set this to false, or comment out startDebugAutoRefresh() in init(), when you do not want the page to reload.
+const DEBUG_AUTO_REFRESH = false;
+const DEBUG_AUTO_REFRESH_MS = 10000;
 
 const qualities = {
   bad: { label: "Bad", emoji: "😴" },
@@ -20,6 +26,24 @@ const sleepTags = [
   { value: "nap", label: "Nap" }
 ];
 
+const requiredWakeTasks = [
+  "Drink a glass of water.",
+  "Open the window or step into natural light."
+];
+
+const wakeExercises = [
+  "Neck rolls: 5 slow circles each direction.",
+  "Shoulder rolls: 10 backward, 10 forward.",
+  "Cat-cow stretch: 6 slow breaths.",
+  "Standing forward fold: 5 relaxed breaths.",
+  "Calf raises: 15 slow reps.",
+  "Hip circles: 8 each direction.",
+  "Bodyweight squats: 8 easy reps.",
+  "Chest opener: clasp hands behind back for 5 breaths.",
+  "Ankle circles: 8 each direction.",
+  "One minute of quiet breathing before leaving the room."
+];
+
 const els = {
   stateTitle: document.querySelector("#stateTitle"),
   currentTime: document.querySelector("#currentTime"),
@@ -27,6 +51,9 @@ const els = {
   activeView: document.querySelector("#activeView"),
   qualityView: document.querySelector("#qualityView"),
   predictionGrid: document.querySelector("#predictionGrid"),
+  settingsButton: document.querySelector("#settingsButton"),
+  settingsPopover: document.querySelector("#settingsPopover"),
+  closeSettingsButton: document.querySelector("#closeSettingsButton"),
   startSleepButton: document.querySelector("#startSleepButton"),
   endSleepButton: document.querySelector("#endSleepButton"),
   manualStart: document.querySelector("#manualStart"),
@@ -42,7 +69,11 @@ const els = {
   qualityGrid: document.querySelector("#qualityGrid"),
   saveStatus: document.querySelector("#saveStatus"),
   confirmationCard: document.querySelector("#confirmationCard"),
+  wakeRoutineCard: document.querySelector("#wakeRoutineCard"),
+  wakeRoutineList: document.querySelector("#wakeRoutineList"),
+  wakeRoutineStatus: document.querySelector("#wakeRoutineStatus"),
   goalInput: document.querySelector("#goalInput"),
+  themeToggle: document.querySelector("#themeToggle"),
   dashboardLoading: document.querySelector("#dashboardLoading"),
   dashboardError: document.querySelector("#dashboardError"),
   dashboardContent: document.querySelector("#dashboardContent"),
@@ -58,6 +89,11 @@ const els = {
   wakeRange: document.querySelector("#wakeRange"),
   sleepDebt: document.querySelector("#sleepDebt"),
   goalHitCount: document.querySelector("#goalHitCount"),
+  regularityScore: document.querySelector("#regularityScore"),
+  regularityMeta: document.querySelector("#regularityMeta"),
+  sleepTrend: document.querySelector("#sleepTrend"),
+  bedtimeTrend: document.querySelector("#bedtimeTrend"),
+  wakeTrend: document.querySelector("#wakeTrend"),
   lastSevenList: document.querySelector("#lastSevenList"),
   sleepHeatmap: document.querySelector("#sleepHeatmap"),
   heatmapRange: document.querySelector("#heatmapRange"),
@@ -69,22 +105,59 @@ let pendingSleep = null;
 let activeTimer = null;
 
 function init() {
+  loadTheme();
   renderQualityButtons();
   renderTagButtons();
   bindEvents();
   loadGoal();
   tickClock();
-  setInterval(tickClock, 15000);
+  setInterval(tickClock, 1000);
   renderState();
   fetchDashboard();
+  startDebugAutoRefresh();
+}
+
+function startDebugAutoRefresh() {
+  if (!DEBUG_AUTO_REFRESH) return;
+
+  window.setTimeout(() => {
+    window.location.reload();
+  }, DEBUG_AUTO_REFRESH_MS);
 }
 
 function bindEvents() {
+  els.settingsButton.addEventListener("click", toggleSettings);
+  els.closeSettingsButton.addEventListener("click", closeSettings);
+  document.addEventListener("click", closeSettingsOnOutsideClick);
+  document.addEventListener("keydown", closeSettingsOnEscape);
   els.startSleepButton.addEventListener("click", startSleep);
   els.endSleepButton.addEventListener("click", endSleep);
   els.manualReviewButton.addEventListener("click", reviewManualSleep);
+  els.wakeRoutineList.addEventListener("change", handleWakeRoutineCheck);
   els.goalInput.addEventListener("change", saveGoal);
+  els.themeToggle.addEventListener("click", handleThemeClick);
   els.sleepHeatmap.addEventListener("click", showHeatmapDetail);
+}
+
+function toggleSettings(event) {
+  event.stopPropagation();
+  els.settingsPopover.classList.toggle("hidden");
+}
+
+function closeSettings() {
+  els.settingsPopover.classList.add("hidden");
+}
+
+function closeSettingsOnOutsideClick(event) {
+  if (els.settingsPopover.classList.contains("hidden")) return;
+  if (els.settingsPopover.contains(event.target) || els.settingsButton.contains(event.target)) return;
+  closeSettings();
+}
+
+function closeSettingsOnEscape(event) {
+  if (event.key === "Escape") {
+    closeSettings();
+  }
 }
 
 function renderQualityButtons() {
@@ -124,7 +197,7 @@ function renderTagButtons() {
 
 function tickClock() {
   const now = new Date();
-  els.currentTime.textContent = formatTime(now);
+  els.currentTime.textContent = formatTime(now, { withSeconds: isRetroTheme() });
   renderPredictions(now);
   updateActiveDuration();
 }
@@ -132,6 +205,7 @@ function tickClock() {
 function renderState() {
   const session = getSession();
   els.confirmationCard.classList.add("hidden");
+  els.wakeRoutineCard.classList.add("hidden");
 
   if (session) {
     showActive(session);
@@ -235,15 +309,54 @@ async function saveSleepEntry(quality) {
     pendingSleep = null;
     clearSelectedTags();
     els.confirmationCard.classList.remove("hidden");
+    renderWakeRoutine();
     els.saveStatus.textContent = "";
-    showOnly(els.idleView);
-    els.stateTitle.textContent = "Ready to sleep?";
+    hideSleepViews();
+    els.stateTitle.textContent = "Start clean";
     fetchDashboard();
   } catch (error) {
     els.saveStatus.textContent = `Saving failed: ${error.message}. Your sleep session is still stored, so you can try again.`;
   } finally {
     setSaving(false);
   }
+}
+
+function renderWakeRoutine() {
+  const selected = [...requiredWakeTasks, ...shuffle([...wakeExercises]).slice(0, 2)];
+  els.wakeRoutineList.innerHTML = selected
+    .map((task, index) => `
+      <label class="wake-task">
+        <input type="checkbox" data-task-index="${index}">
+        <span>${escapeHtml(task)}</span>
+      </label>
+    `)
+    .join("");
+  els.wakeRoutineStatus.textContent = "Tick each one, then leave the phone here.";
+  els.wakeRoutineCard.classList.remove("is-complete");
+  els.wakeRoutineCard.classList.remove("hidden");
+}
+
+function hideWakeRoutine() {
+  els.wakeRoutineCard.classList.add("hidden");
+  els.wakeRoutineCard.classList.remove("is-complete");
+  renderState();
+}
+
+function handleWakeRoutineCheck() {
+  const checkboxes = [...els.wakeRoutineList.querySelectorAll("input[type='checkbox']")];
+  const completed = checkboxes.filter((checkbox) => checkbox.checked).length;
+
+  els.wakeRoutineStatus.textContent = `${completed}/${checkboxes.length} done`;
+
+  if (checkboxes.length && completed === checkboxes.length) {
+    els.wakeRoutineCard.classList.add("is-complete");
+    els.wakeRoutineStatus.textContent = "Done. Phone down.";
+    window.setTimeout(hideWakeRoutine, 1100);
+  }
+}
+
+function hideSleepViews() {
+  [els.idleView, els.activeView, els.qualityView].forEach((view) => view.classList.add("hidden"));
 }
 
 async function fetchDashboard() {
@@ -325,6 +438,7 @@ function renderDashboard(entries) {
     els.averageMeta.textContent = "Last 7 days";
     els.goalComparison.textContent = "--";
     renderWeekStats([], getGoalHours() * 60);
+    renderTrendStats([], []);
     els.lastSevenList.innerHTML = "";
     renderHeatmap([], getGoalHours() * 60);
     els.insightText.textContent = "Add a sleep entry to see insights.";
@@ -333,6 +447,7 @@ function renderDashboard(entries) {
 
   const last = sorted[0];
   const recent = sorted.slice(0, 7);
+  const previous = sorted.slice(7, 14);
   const averageMinutes = Math.round(recent.reduce((sum, entry) => sum + entry.durationMinutes, 0) / recent.length);
   const goalMinutes = getGoalHours() * 60;
   const goalDiff = last.durationMinutes - goalMinutes;
@@ -343,6 +458,7 @@ function renderDashboard(entries) {
   els.averageMeta.textContent = `${recent.length} recent ${recent.length === 1 ? "entry" : "entries"}`;
   els.goalComparison.textContent = `${goalDiff >= 0 ? "+" : "-"}${formatDuration(Math.abs(goalDiff))}`;
   renderWeekStats(recent, goalMinutes);
+  renderTrendStats(recent, previous);
 
   els.lastSevenList.innerHTML = recent.map((entry) => {
     const width = Math.min(100, Math.max(8, Math.round((entry.durationMinutes / goalMinutes) * 100)));
@@ -524,6 +640,60 @@ function renderWeekStats(entries, goalMinutes) {
   els.goalHitCount.textContent = `${goalHits}/${entries.length} hit your goal`;
 }
 
+function renderTrendStats(currentEntries, previousEntries) {
+  if (!currentEntries.length) {
+    els.regularityScore.textContent = "--";
+    els.regularityMeta.textContent = "No entries yet";
+    els.sleepTrend.textContent = "--";
+    els.bedtimeTrend.textContent = "--";
+    els.wakeTrend.textContent = "--";
+    return;
+  }
+
+  const currentSleepAverage = average(currentEntries.map((entry) => entry.durationMinutes));
+  const currentBedtimeAverage = average(currentEntries.map((entry) => sleepTimeToMinutes(entry.sleepStart)));
+  const currentWakeAverage = average(currentEntries.map((entry) => clockTimeToMinutes(entry.wakeTime)));
+  const bedtimeSpread = range(currentEntries.map((entry) => sleepTimeToMinutes(entry.sleepStart)));
+  const wakeSpread = range(currentEntries.map((entry) => clockTimeToMinutes(entry.wakeTime)));
+  const worstSpread = Math.max(bedtimeSpread, wakeSpread);
+
+  els.regularityScore.textContent = regularityLabel(worstSpread);
+  els.regularityMeta.textContent = `Bed ${formatCompactDuration(bedtimeSpread)} · Wake ${formatCompactDuration(wakeSpread)}`;
+
+  if (!previousEntries.length) {
+    els.sleepTrend.textContent = "Need history";
+    els.bedtimeTrend.textContent = "Need history";
+    els.wakeTrend.textContent = "Need history";
+    return;
+  }
+
+  const previousSleepAverage = average(previousEntries.map((entry) => entry.durationMinutes));
+  const previousBedtimeAverage = average(previousEntries.map((entry) => sleepTimeToMinutes(entry.sleepStart)));
+  const previousWakeAverage = average(previousEntries.map((entry) => clockTimeToMinutes(entry.wakeTime)));
+
+  els.sleepTrend.textContent = durationTrend(currentSleepAverage - previousSleepAverage);
+  els.bedtimeTrend.textContent = timeTrend(currentBedtimeAverage - previousBedtimeAverage);
+  els.wakeTrend.textContent = timeTrend(currentWakeAverage - previousWakeAverage);
+}
+
+function regularityLabel(spreadMinutes) {
+  if (spreadMinutes <= 45) return "Stable";
+  if (spreadMinutes <= 90) return "Variable";
+  return "Chaotic";
+}
+
+function durationTrend(deltaMinutes) {
+  const rounded = Math.round(deltaMinutes);
+  if (Math.abs(rounded) < 5) return "→ same";
+  return `${rounded > 0 ? "↑" : "↓"} ${formatCompactDuration(Math.abs(rounded))}`;
+}
+
+function timeTrend(deltaMinutes) {
+  const rounded = Math.round(deltaMinutes);
+  if (Math.abs(rounded) < 5) return "→ same";
+  return `${rounded > 0 ? "↑" : "↓"} ${formatCompactDuration(Math.abs(rounded))} ${rounded > 0 ? "later" : "earlier"}`;
+}
+
 function heatmapLevel(minutes, goalMinutes) {
   if (!minutes) return 0;
   if (minutes < 300) return 1;
@@ -533,7 +703,7 @@ function heatmapLevel(minutes, goalMinutes) {
 }
 
 function renderPredictions(now) {
-  const wakeTimes = ["08:00", "08:30", "09:00"];
+  const wakeTimes = ["08:00"];
   els.predictionGrid.innerHTML = wakeTimes.map((time) => {
     const wake = nextWakeDate(now, time);
     const minutes = Math.max(0, Math.round((wake - now) / 60000));
@@ -579,6 +749,30 @@ function setSaving(isSaving) {
 
 function loadGoal() {
   els.goalInput.value = getGoalHours();
+}
+
+function loadTheme() {
+  const theme = localStorage.getItem(THEME_KEY) === "retro" ? "retro" : "classic";
+  applyTheme(theme);
+}
+
+function handleThemeClick(event) {
+  const button = event.target.closest("[data-theme]");
+  if (!button) return;
+
+  const theme = button.dataset.theme === "retro" ? "retro" : "classic";
+  localStorage.setItem(THEME_KEY, theme);
+  applyTheme(theme);
+}
+
+function applyTheme(theme) {
+  document.body.classList.toggle("theme-retro", theme === "retro");
+
+  els.themeToggle.querySelectorAll("[data-theme]").forEach((button) => {
+    const isActive = button.dataset.theme === theme;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+  });
 }
 
 function saveGoal() {
@@ -639,8 +833,17 @@ function formatDuration(totalMinutes) {
   return `${hours}h ${String(minutes).padStart(2, "0")}m`;
 }
 
-function formatTime(date) {
-  return new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+function formatTime(date, options = {}) {
+  return new Intl.DateTimeFormat([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: options.withSeconds ? "2-digit" : undefined,
+    hourCycle: "h23"
+  }).format(date);
+}
+
+function isRetroTheme() {
+  return document.body.classList.contains("theme-retro");
 }
 
 function formatDateForSheet(date) {
@@ -737,6 +940,14 @@ function formatCompactDuration(totalMinutes) {
   if (!hours) return `${minutes}m`;
   if (!minutes) return `${hours}h`;
   return `${hours}h ${minutes}m`;
+}
+
+function shuffle(items) {
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [items[index], items[randomIndex]] = [items[randomIndex], items[index]];
+  }
+  return items;
 }
 
 function shortDate(value) {

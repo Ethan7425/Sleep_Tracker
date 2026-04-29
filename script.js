@@ -1,9 +1,12 @@
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwc0-iZCDIYnj0UpBqszuBq09TI02EpYqW1VlDLScCwv95f6IJplRgt22Kfiq14sZj07A/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhNyfY8tHNMKPafgfziaAYrQBkj5_fj4FnAFoEImjceNKP3FF8aeZPr8NOtkQpK-VK5A/exec";
 
 const SESSION_KEY = "sleepSession";
 const GOAL_KEY = "sleepGoalHours";
 const THEME_KEY = "sleepTheme";
+const AUTH_KEY = "sleepProfileSession";
+const MORNING_ROUTINE_KEY = "morningRoutineEnabled";
 const DEFAULT_GOAL_HOURS = 8;
+const THEMES = ["classic", "tva", "moonlight", "sunrise", "pastel", "neon"];
 
 // DEBUG AUTO-REFRESH:
 // Set this to false, or comment out startDebugAutoRefresh() in init(), when you do not want the page to reload.
@@ -45,6 +48,15 @@ const wakeExercises = [
 ];
 
 const els = {
+  authGate: document.querySelector("#authGate"),
+  appContent: document.querySelectorAll(".app-content"),
+  loginProfileInput: document.querySelector("#loginProfileInput"),
+  loginPinInput: document.querySelector("#loginPinInput"),
+  loginButton: document.querySelector("#loginButton"),
+  createProfileInput: document.querySelector("#createProfileInput"),
+  createPinInput: document.querySelector("#createPinInput"),
+  createProfileButton: document.querySelector("#createProfileButton"),
+  authStatus: document.querySelector("#authStatus"),
   stateTitle: document.querySelector("#stateTitle"),
   currentTime: document.querySelector("#currentTime"),
   idleView: document.querySelector("#idleView"),
@@ -52,7 +64,7 @@ const els = {
   qualityView: document.querySelector("#qualityView"),
   predictionGrid: document.querySelector("#predictionGrid"),
   settingsButton: document.querySelector("#settingsButton"),
-  settingsPopover: document.querySelector("#settingsPopover"),
+  settingsPage: document.querySelector("#settingsPage"),
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
   startSleepButton: document.querySelector("#startSleepButton"),
   endSleepButton: document.querySelector("#endSleepButton"),
@@ -73,7 +85,10 @@ const els = {
   wakeRoutineList: document.querySelector("#wakeRoutineList"),
   wakeRoutineStatus: document.querySelector("#wakeRoutineStatus"),
   goalInput: document.querySelector("#goalInput"),
+  currentProfileName: document.querySelector("#currentProfileName"),
+  logoutButton: document.querySelector("#logoutButton"),
   themeToggle: document.querySelector("#themeToggle"),
+  morningRoutineToggle: document.querySelector("#morningRoutineToggle"),
   dashboardLoading: document.querySelector("#dashboardLoading"),
   dashboardError: document.querySelector("#dashboardError"),
   dashboardContent: document.querySelector("#dashboardContent"),
@@ -98,11 +113,19 @@ const els = {
   sleepHeatmap: document.querySelector("#sleepHeatmap"),
   heatmapRange: document.querySelector("#heatmapRange"),
   heatmapDetail: document.querySelector("#heatmapDetail"),
-  insightText: document.querySelector("#insightText")
+  insightText: document.querySelector("#insightText"),
+  heroEyebrow: document.querySelector(".hero-title-block .eyebrow"),
+  dashboardEyebrow: document.querySelector(".dashboard-card .section-heading .eyebrow"),
+  heatmapLabel: document.querySelector(".heatmap-heading .mini-label"),
+  heatmapTitle: document.querySelector("#heatmapTitle"),
+  wakeRoutineLabel: document.querySelector(".wake-routine-heading span"),
+  confirmationTitle: document.querySelector("#confirmationCard strong"),
+  confirmationText: document.querySelector("#confirmationCard span")
 };
 
 let pendingSleep = null;
 let activeTimer = null;
+let authSession = null;
 
 function init() {
   loadTheme();
@@ -110,10 +133,10 @@ function init() {
   renderTagButtons();
   bindEvents();
   loadGoal();
+  loadMorningRoutineSetting();
   tickClock();
   setInterval(tickClock, 1000);
-  renderState();
-  fetchDashboard();
+  loadAuthSession();
   startDebugAutoRefresh();
 }
 
@@ -126,38 +149,137 @@ function startDebugAutoRefresh() {
 }
 
 function bindEvents() {
-  els.settingsButton.addEventListener("click", toggleSettings);
+  els.loginButton.addEventListener("click", handleLogin);
+  els.createProfileButton.addEventListener("click", handleCreateProfile);
+  els.logoutButton.addEventListener("click", logout);
+  els.settingsButton.addEventListener("click", openSettings);
   els.closeSettingsButton.addEventListener("click", closeSettings);
-  document.addEventListener("click", closeSettingsOnOutsideClick);
-  document.addEventListener("keydown", closeSettingsOnEscape);
   els.startSleepButton.addEventListener("click", startSleep);
   els.endSleepButton.addEventListener("click", endSleep);
   els.manualReviewButton.addEventListener("click", reviewManualSleep);
   els.wakeRoutineList.addEventListener("change", handleWakeRoutineCheck);
   els.goalInput.addEventListener("change", saveGoal);
   els.themeToggle.addEventListener("click", handleThemeClick);
+  els.morningRoutineToggle.addEventListener("change", saveMorningRoutineSetting);
   els.sleepHeatmap.addEventListener("click", showHeatmapDetail);
 }
 
-function toggleSettings(event) {
-  event.stopPropagation();
-  els.settingsPopover.classList.toggle("hidden");
+function loadAuthSession() {
+  try {
+    const rawSession = localStorage.getItem(AUTH_KEY);
+    authSession = rawSession ? JSON.parse(rawSession) : null;
+  } catch {
+    authSession = null;
+  }
+
+  if (authSession?.profile && authSession?.pin) {
+    showApp();
+  } else {
+    showAuth();
+  }
+}
+
+async function handleLogin() {
+  const profile = els.loginProfileInput.value.trim();
+  const pin = els.loginPinInput.value.trim();
+
+  if (!profile || !pin) {
+    setAuthStatus("Enter your profile name and PIN.");
+    return;
+  }
+
+  await authenticateProfile("loginProfile", profile, pin, "Logging in...");
+}
+
+async function handleCreateProfile() {
+  const profile = els.createProfileInput.value.trim();
+  const pin = els.createPinInput.value.trim();
+
+  if (!profile || !pin) {
+    setAuthStatus("Choose a profile name and PIN.");
+    return;
+  }
+
+  if (pin.length < 4) {
+    setAuthStatus("Use at least 4 digits for the PIN.");
+    return;
+  }
+
+  await authenticateProfile("createProfile", profile, pin, "Creating profile...");
+}
+
+async function authenticateProfile(action, profile, pin, loadingText) {
+  setAuthStatus(loadingText);
+  setAuthButtons(true);
+
+  try {
+    const result = await sendJsonRequest({ action, profile, pin });
+    authSession = {
+      profile: result.profile || profile,
+      pin
+    };
+    localStorage.setItem(AUTH_KEY, JSON.stringify(authSession));
+    els.loginPinInput.value = "";
+    els.createPinInput.value = "";
+    setAuthStatus("");
+    showApp();
+  } catch (error) {
+    setAuthStatus(error.message || "Authentication failed.");
+  } finally {
+    setAuthButtons(false);
+  }
+}
+
+function logout() {
+  localStorage.removeItem(AUTH_KEY);
+  localStorage.removeItem(SESSION_KEY);
+  authSession = null;
+  closeSettings();
+  showAuth();
+}
+
+function showAuth() {
+  els.authGate.classList.remove("hidden");
+  els.appContent.forEach((section) => section.classList.add("hidden"));
+  els.dashboardLoading.classList.add("hidden");
+}
+
+function showApp() {
+  els.authGate.classList.add("hidden");
+  els.appContent.forEach((section) => section.classList.remove("hidden"));
+  els.settingsPage.classList.add("hidden");
+  els.currentProfileName.textContent = authSession.profile;
+  renderState();
+  fetchDashboard();
+}
+
+function setAuthStatus(message) {
+  els.authStatus.textContent = message;
+}
+
+function setAuthButtons(isLoading) {
+  els.loginButton.disabled = isLoading;
+  els.createProfileButton.disabled = isLoading;
+}
+
+function getAuthPayload() {
+  if (!authSession?.profile || !authSession?.pin) {
+    throw new Error("Please log in again.");
+  }
+
+  return {
+    profile: authSession.profile,
+    pin: authSession.pin
+  };
+}
+
+function openSettings() {
+  els.settingsPage.classList.remove("hidden");
+  els.settingsPage.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function closeSettings() {
-  els.settingsPopover.classList.add("hidden");
-}
-
-function closeSettingsOnOutsideClick(event) {
-  if (els.settingsPopover.classList.contains("hidden")) return;
-  if (els.settingsPopover.contains(event.target) || els.settingsButton.contains(event.target)) return;
-  closeSettings();
-}
-
-function closeSettingsOnEscape(event) {
-  if (event.key === "Escape") {
-    closeSettings();
-  }
+  els.settingsPage.classList.add("hidden");
 }
 
 function renderQualityButtons() {
@@ -197,7 +319,7 @@ function renderTagButtons() {
 
 function tickClock() {
   const now = new Date();
-  els.currentTime.textContent = formatTime(now, { withSeconds: isRetroTheme() });
+  els.currentTime.textContent = formatTime(now, { withSeconds: isTvaTheme() });
   renderPredictions(now);
   updateActiveDuration();
 }
@@ -212,7 +334,7 @@ function renderState() {
     return;
   }
 
-  els.stateTitle.textContent = "Ready to sleep?";
+  els.stateTitle.textContent = stateTitle("ready");
   showOnly(els.idleView);
   clearInterval(activeTimer);
 }
@@ -225,7 +347,7 @@ function startSleep() {
 }
 
 function showActive(session) {
-  els.stateTitle.textContent = "Sleep in progress";
+  els.stateTitle.textContent = stateTitle("active");
   els.startedAt.textContent = formatTime(new Date(session.startTime));
   showOnly(els.activeView);
   updateActiveDuration();
@@ -246,7 +368,7 @@ function endSleep() {
   setCorrectionInputs(start, wake);
   updateEndedDuration();
 
-  els.stateTitle.textContent = "Sleep complete";
+  els.stateTitle.textContent = stateTitle("complete");
   els.saveStatus.textContent = "";
   showOnly(els.qualityView);
 }
@@ -266,7 +388,7 @@ function reviewManualSleep() {
   pendingSleep = { start, wake, isManual: true };
   setCorrectionInputs(start, wake);
   updateEndedDuration();
-  els.stateTitle.textContent = "Manual sleep";
+  els.stateTitle.textContent = stateTitle("manual");
   els.saveStatus.textContent = "";
   showOnly(els.qualityView);
 }
@@ -283,12 +405,14 @@ els.startCorrection.addEventListener("change", updateEndedDuration);
 els.wakeCorrection.addEventListener("change", updateEndedDuration);
 
 async function saveSleepEntry(quality) {
+  const auth = getAuthPayload();
   const start = readDateTimeInput(els.startCorrection.value) || pendingSleep.start;
   const wake = readDateTimeInput(els.wakeCorrection.value) || pendingSleep.wake;
   const durationMinutes = Math.max(0, Math.round((wake - start) / 60000));
 
   const entry = {
     action: "addSleepEntry",
+    ...auth,
     date: getSleepLogDate(start),
     sleepStart: formatTime(start),
     wakeTime: formatTime(wake),
@@ -309,10 +433,17 @@ async function saveSleepEntry(quality) {
     pendingSleep = null;
     clearSelectedTags();
     els.confirmationCard.classList.remove("hidden");
-    renderWakeRoutine();
     els.saveStatus.textContent = "";
-    hideSleepViews();
-    els.stateTitle.textContent = "Start clean";
+
+    if (isMorningRoutineEnabled()) {
+      renderWakeRoutine();
+      hideSleepViews();
+      els.stateTitle.textContent = stateTitle("routine");
+    } else {
+      showOnly(els.idleView);
+      els.stateTitle.textContent = stateTitle("ready");
+    }
+
     fetchDashboard();
   } catch (error) {
     els.saveStatus.textContent = `Saving failed: ${error.message}. Your sleep session is still stored, so you can try again.`;
@@ -360,6 +491,8 @@ function hideSleepViews() {
 }
 
 async function fetchDashboard() {
+  if (!authSession) return;
+
   els.dashboardLoading.classList.remove("hidden");
   els.dashboardError.classList.add("hidden");
 
@@ -372,7 +505,13 @@ async function fetchDashboard() {
   }
 
   try {
-    const response = await fetch(`${SCRIPT_URL}?action=getSleepEntries&cacheBust=${Date.now()}`, {
+    const params = new URLSearchParams({
+      action: "getSleepEntries",
+      profile: authSession.profile,
+      pin: authSession.pin,
+      cacheBust: String(Date.now())
+    });
+    const response = await fetch(`${SCRIPT_URL}?${params.toString()}`, {
       method: "GET",
       headers: {
         Accept: "application/json"
@@ -499,7 +638,9 @@ function renderHeatmap(entries, goalMinutes) {
 
   els.sleepHeatmap.innerHTML = months.reverse().join("");
   els.heatmapRange.textContent = `${shortMonth(firstMonth)} ${firstMonth.getFullYear()} - ${shortMonth(today)} ${today.getFullYear()}`;
-  els.heatmapDetail.textContent = "Tap a day to see the date.";
+  els.heatmapDetail.textContent = isTvaTheme()
+    ? "Select a timeline point to inspect the report."
+    : "Tap a day to see the date.";
 }
 
 function renderCalendarMonth(monthDate, today, entriesByDate, goalMinutes) {
@@ -751,8 +892,24 @@ function loadGoal() {
   els.goalInput.value = getGoalHours();
 }
 
+function loadMorningRoutineSetting() {
+  els.morningRoutineToggle.checked = isMorningRoutineEnabled();
+}
+
+function saveMorningRoutineSetting() {
+  localStorage.setItem(MORNING_ROUTINE_KEY, els.morningRoutineToggle.checked ? "true" : "false");
+}
+
+function isMorningRoutineEnabled() {
+  return localStorage.getItem(MORNING_ROUTINE_KEY) !== "false";
+}
+
 function loadTheme() {
-  const theme = localStorage.getItem(THEME_KEY) === "retro" ? "retro" : "classic";
+  const storedTheme = localStorage.getItem(THEME_KEY);
+  const theme = normalizeTheme(storedTheme);
+  if (storedTheme && storedTheme !== theme) {
+    localStorage.setItem(THEME_KEY, theme);
+  }
   applyTheme(theme);
 }
 
@@ -760,19 +917,71 @@ function handleThemeClick(event) {
   const button = event.target.closest("[data-theme]");
   if (!button) return;
 
-  const theme = button.dataset.theme === "retro" ? "retro" : "classic";
+  const theme = normalizeTheme(button.dataset.theme);
   localStorage.setItem(THEME_KEY, theme);
   applyTheme(theme);
 }
 
 function applyTheme(theme) {
-  document.body.classList.toggle("theme-retro", theme === "retro");
+  const normalizedTheme = normalizeTheme(theme);
+  document.body.classList.remove(
+    "theme-retro",
+    "theme-tva",
+    "theme-moonlight",
+    "theme-sunrise",
+    "theme-pastel",
+    "theme-neon"
+  );
+
+  if (normalizedTheme !== "classic") {
+    document.body.classList.add(`theme-${normalizedTheme}`);
+  }
 
   els.themeToggle.querySelectorAll("[data-theme]").forEach((button) => {
-    const isActive = button.dataset.theme === theme;
+    const isActive = normalizeTheme(button.dataset.theme) === normalizedTheme;
     button.classList.toggle("is-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
   });
+
+  updateThemeText(normalizedTheme);
+  tickClock();
+}
+
+function normalizeTheme(theme) {
+  if (theme === "retro") return "tva";
+  return THEMES.includes(theme) ? theme : "classic";
+}
+
+function updateThemeText(theme) {
+  const isTva = theme === "tva";
+  els.heroEyebrow.textContent = isTva ? "Temporal status" : "Tonight";
+  els.dashboardEyebrow.textContent = isTva ? "Archive" : "Dashboard";
+  els.heatmapLabel.textContent = isTva ? "Timeline archive" : "Calendar";
+  els.heatmapTitle.textContent = isTva ? "Timeline monitor" : "Sleep months";
+  els.wakeRoutineLabel.textContent = isTva ? "Reset sequence" : "Morning reset";
+  els.confirmationTitle.textContent = isTva ? "Filed to archive" : "Saved to your sleep log";
+  els.confirmationText.textContent = isTva ? "Timeline updated." : "Your dashboard has been updated.";
+  renderState();
+}
+
+function stateTitle(state) {
+  if (!isTvaTheme()) {
+    return {
+      ready: "Ready to sleep?",
+      active: "Sleep in progress",
+      complete: "Sleep complete",
+      manual: "Manual sleep",
+      routine: "Start clean"
+    }[state];
+  }
+
+  return {
+    ready: "Sleep protocol armed",
+    active: "Timeline recording",
+    complete: "Protocol logged",
+    manual: "Manual report",
+    routine: "Reset sequence"
+  }[state];
 }
 
 function saveGoal() {
@@ -842,8 +1051,8 @@ function formatTime(date, options = {}) {
   }).format(date);
 }
 
-function isRetroTheme() {
-  return document.body.classList.contains("theme-retro");
+function isTvaTheme() {
+  return document.body.classList.contains("theme-tva");
 }
 
 function formatDateForSheet(date) {

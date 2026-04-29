@@ -1,7 +1,17 @@
 var SPREADSHEET_ID = "";
-const SHEET_NAME = "Sleep Log";
+
+const USERS_SHEET_NAME = "Users";
 const MAX_ENTRIES_TO_RETURN = 1200;
-const HEADERS = [
+
+const USER_HEADERS = [
+  "Profile",
+  "PIN Hash",
+  "Salt",
+  "Sheet Name",
+  "Created At"
+];
+
+const SLEEP_HEADERS = [
   "Date",
   "Sleep Start",
   "Wake Time",
@@ -15,27 +25,38 @@ const HEADERS = [
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || "{}");
+    const action = body.action || "";
 
-    if (body.action !== "addSleepEntry") {
-      throw new Error("Unknown action.");
+    if (action === "createProfile") {
+      return createProfile_(body);
     }
 
-    const sheet = getSleepSheet_();
-    sheet.appendRow([
-      body.date || "",
-      body.sleepStart || "",
-      body.wakeTime || "",
-      Number(body.durationMinutes) || 0,
-      body.durationText || "",
-      body.quality || "",
-      body.notes || "",
-      body.createdAt || new Date().toISOString()
-    ]);
+    if (action === "loginProfile") {
+      return loginProfile_(body);
+    }
 
-    return jsonResponse_({
-      success: true,
-      message: "Sleep entry saved"
-    });
+    if (action === "addSleepEntry") {
+      const user = requireUser_(body.profile, body.pin);
+      const sheet = getSleepSheet_(user.sheetName);
+
+      sheet.appendRow([
+        body.date || "",
+        body.sleepStart || "",
+        body.wakeTime || "",
+        Number(body.durationMinutes) || 0,
+        body.durationText || "",
+        body.quality || "",
+        body.notes || "",
+        body.createdAt || new Date().toISOString()
+      ]);
+
+      return jsonResponse_({
+        success: true,
+        message: "Sleep entry saved"
+      });
+    }
+
+    throw new Error("Unknown action.");
   } catch (error) {
     return jsonResponse_({
       success: false,
@@ -52,7 +73,8 @@ function doGet(e) {
       throw new Error("Unknown action.");
     }
 
-    const sheet = getSleepSheet_();
+    const user = requireUser_(e.parameter.profile, e.parameter.pin);
+    const sheet = getSleepSheet_(user.sheetName);
     const values = sheet.getDataRange().getValues();
     const rows = values.slice(1);
 
@@ -88,27 +110,181 @@ function doGet(e) {
   }
 }
 
-function getSleepSheet_() {
-  const spreadsheet = SPREADSHEET_ID
-    ? SpreadsheetApp.openById(SPREADSHEET_ID)
-    : SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = spreadsheet.getSheetByName(SHEET_NAME);
+function createProfile_(body) {
+  const profile = normalizeProfile_(body.profile);
+  const pin = normalizePin_(body.pin);
+  const usersSheet = getUsersSheet_();
 
-  if (!sheet) {
-    sheet = spreadsheet.insertSheet(SHEET_NAME);
+  if (findUser_(profile)) {
+    throw new Error("Profile already exists.");
   }
 
-  const firstRow = sheet.getRange(1, 1, 1, HEADERS.length).getValues()[0];
+  const salt = Utilities.getUuid();
+  const pinHash = hashPin_(pin, salt);
+  const sheetName = uniqueSheetName_("Sleep - " + profile);
+  const createdAt = new Date().toISOString();
+
+  usersSheet.appendRow([
+    profile,
+    pinHash,
+    salt,
+    sheetName,
+    createdAt
+  ]);
+
+  getSleepSheet_(sheetName);
+
+  return jsonResponse_({
+    success: true,
+    message: "Profile created",
+    profile: profile
+  });
+}
+
+function loginProfile_(body) {
+  const user = requireUser_(body.profile, body.pin);
+
+  return jsonResponse_({
+    success: true,
+    message: "Logged in",
+    profile: user.profile
+  });
+}
+
+function requireUser_(profileValue, pinValue) {
+  const profile = normalizeProfile_(profileValue);
+  const pin = normalizePin_(pinValue);
+  const user = findUser_(profile);
+
+  if (!user) {
+    throw new Error("Profile not found.");
+  }
+
+  if (hashPin_(pin, user.salt) !== user.pinHash) {
+    throw new Error("Wrong PIN.");
+  }
+
+  return user;
+}
+
+function findUser_(profile) {
+  const usersSheet = getUsersSheet_();
+  const values = usersSheet.getDataRange().getValues();
+  const targetProfile = profile.toLowerCase();
+
+  for (let index = 1; index < values.length; index += 1) {
+    const row = values[index];
+    const rowProfile = String(row[0] || "");
+
+    if (rowProfile.toLowerCase() === targetProfile) {
+      return {
+        profile: rowProfile,
+        pinHash: String(row[1] || ""),
+        salt: String(row[2] || ""),
+        sheetName: String(row[3] || "")
+      };
+    }
+  }
+
+  return null;
+}
+
+function getUsersSheet_() {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(USERS_SHEET_NAME);
+
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(USERS_SHEET_NAME);
+  }
+
+  ensureHeaders_(sheet, USER_HEADERS);
+  return sheet;
+}
+
+function getSleepSheet_(sheetName) {
+  const spreadsheet = getSpreadsheet_();
+  let sheet = spreadsheet.getSheetByName(sheetName);
+
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(sheetName);
+  }
+
+  ensureHeaders_(sheet, SLEEP_HEADERS);
+  return sheet;
+}
+
+function getSpreadsheet_() {
+  return SPREADSHEET_ID
+    ? SpreadsheetApp.openById(SPREADSHEET_ID)
+    : SpreadsheetApp.getActiveSpreadsheet();
+}
+
+function ensureHeaders_(sheet, headers) {
+  const firstRow = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
   const hasHeaders = firstRow.some(function(cell) {
     return cell !== "";
   });
 
   if (!hasHeaders) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
   }
+}
 
-  return sheet;
+function normalizeProfile_(value) {
+  const profile = String(value || "").trim();
+
+  if (!profile) {
+    throw new Error("Profile name is required.");
+  }
+
+  if (profile.length > 32) {
+    throw new Error("Profile name must be 32 characters or fewer.");
+  }
+
+  return profile;
+}
+
+function normalizePin_(value) {
+  const pin = String(value || "").trim();
+
+  if (pin.length < 4) {
+    throw new Error("PIN must be at least 4 digits.");
+  }
+
+  return pin;
+}
+
+function hashPin_(pin, salt) {
+  const bytes = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    salt + ":" + pin
+  );
+
+  return bytes.map(function(byte) {
+    const value = byte < 0 ? byte + 256 : byte;
+    return ("0" + value.toString(16)).slice(-2);
+  }).join("");
+}
+
+function uniqueSheetName_(baseName) {
+  const spreadsheet = getSpreadsheet_();
+  const safeBase = sanitizeSheetName_(baseName).slice(0, 90);
+  let sheetName = safeBase;
+  let counter = 2;
+
+  while (spreadsheet.getSheetByName(sheetName)) {
+    sheetName = `${safeBase} ${counter}`;
+    counter += 1;
+  }
+
+  return sheetName;
+}
+
+function sanitizeSheetName_(value) {
+  return String(value || "Sleep Profile")
+    .replace(/[\[\]\*\/\\\?:]/g, "-")
+    .trim() || "Sleep Profile";
 }
 
 function jsonResponse_(response) {

@@ -9,7 +9,43 @@
   </head>
   <body>
     <main class="app-shell">
-      <section class="hero-card" aria-live="polite">
+      <section class="auth-card" id="authGate">
+        <p class="eyebrow">Sleep Tracker</p>
+        <h1>Welcome</h1>
+        <p class="muted">Create a private sleep profile or sign in with your PIN to load your own sheet.</p>
+
+        <div class="auth-grid">
+          <article>
+            <h2>Log in</h2>
+            <label>
+              Profile name
+              <input id="loginProfileInput" type="text" autocomplete="username" placeholder="Ethan">
+            </label>
+            <label>
+              PIN
+              <input id="loginPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="1234">
+            </label>
+            <button class="primary-button" id="loginButton" type="button">Log in</button>
+          </article>
+
+          <article>
+            <h2>Sign up</h2>
+            <label>
+              Profile name
+              <input id="createProfileInput" type="text" autocomplete="username" placeholder="Ethan">
+            </label>
+            <label>
+              PIN
+              <input id="createPinInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Choose a PIN">
+            </label>
+            <button class="secondary-button" id="createProfileButton" type="button">Create profile</button>
+          </article>
+        </div>
+
+        <p class="status-text" id="authStatus"></p>
+      </section>
+
+      <section class="hero-card app-content hidden" aria-live="polite">
         <div class="top-row">
           <div class="hero-title-block">
             <p class="eyebrow">Tonight</p>
@@ -17,7 +53,10 @@
           </div>
           <div class="top-actions">
             <div class="time-pill" id="currentTime">--:--</div>
-            <button class="icon-button" id="settingsButton" type="button" aria-label="Open settings">⚙</button>
+            <div class="tva-clock-meta" aria-hidden="true">
+              <span>TIMELINE STABLE</span>
+              <span>VARIANCE LOW</span>
+            </div>
           </div>
         </div>
 
@@ -44,7 +83,12 @@
         </div>
 
         <div id="activeView" class="state-panel hidden">
-          <div class="sleep-orb" aria-hidden="true"></div>
+          <div class="sleep-orb" aria-hidden="true">
+            <span class="timeline-branch branch-a"></span>
+            <span class="timeline-branch branch-b"></span>
+            <span class="timeline-branch branch-c"></span>
+            <span class="timeline-branch branch-d"></span>
+          </div>
           <div class="session-stats">
             <div>
               <span class="stat-label">Started</span>
@@ -103,30 +147,59 @@
         </div>
       </section>
 
-      <section class="settings-card settings-popover hidden" id="settingsPopover" aria-label="Settings">
-        <div class="settings-popover-top">
-          <strong>Settings</strong>
-          <button class="icon-button" id="closeSettingsButton" type="button" aria-label="Close settings">×</button>
+      <nav class="app-nav app-content hidden" aria-label="App navigation">
+        <button class="nav-button" id="settingsButton" type="button">
+          <span aria-hidden="true">⚙</span>
+          Settings
+        </button>
+      </nav>
+
+      <section class="settings-card settings-page app-content hidden" id="settingsPage" aria-label="Settings">
+        <div class="settings-page-top">
+          <div>
+            <p class="eyebrow">Settings</p>
+            <h2>Preferences</h2>
+          </div>
+          <button class="back-button" id="closeSettingsButton" type="button">Back</button>
         </div>
         <div class="settings-grid">
-          <div>
-            <label for="goalInput">Sleep goal</label>
+          <section class="setting-item">
+            <span class="setting-label">Profile</span>
+            <strong class="profile-name" id="currentProfileName">--</strong>
+            <button class="secondary-button subtle-button" id="logoutButton" type="button">Log out</button>
+          </section>
+          <section class="setting-item">
+            <label class="setting-label" for="goalInput">Sleep goal</label>
             <div class="goal-control">
               <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
               <span>hours</span>
             </div>
-          </div>
-          <div>
+          </section>
+          <section class="setting-item">
             <span class="setting-label">Theme</span>
             <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme">
               <button type="button" data-theme="classic">Classic</button>
-              <button type="button" data-theme="retro">Retro</button>
+              <button type="button" data-theme="tva">TVA</button>
+              <button type="button" data-theme="moonlight">Moonlight</button>
+              <button type="button" data-theme="sunrise">Sunrise</button>
+              <button type="button" data-theme="pastel">Pastel</button>
+              <button type="button" data-theme="neon">Neon</button>
             </div>
-          </div>
+          </section>
+          <section class="setting-item">
+            <span class="setting-label">Morning routine</span>
+            <label class="switch-row">
+              <span>
+                <strong>Show after tracking</strong>
+                <small>Water, window, and two quick exercises.</small>
+              </span>
+              <input id="morningRoutineToggle" type="checkbox">
+            </label>
+          </section>
         </div>
       </section>
 
-      <section class="dashboard-card">
+      <section class="dashboard-card app-content hidden">
         <div class="section-heading">
           <p class="eyebrow">Dashboard</p>
           <h2>Recent sleep</h2>
@@ -154,14 +227,35 @@
             <strong id="goalComparison">--</strong>
           </article>
 
-          <section class="week-panel" aria-labelledby="weekTitle">
-            <div class="section-heading compact-heading">
+          <section class="heatmap-panel" aria-labelledby="heatmapTitle">
+            <div class="heatmap-heading">
               <div>
+                <span class="mini-label">Calendar</span>
+                <h3 id="heatmapTitle">Sleep months</h3>
+              </div>
+              <span id="heatmapRange" class="heatmap-range">Monthly</span>
+            </div>
+            <div class="heatmap-scroll" aria-label="Monthly sleep calendar">
+              <div class="heatmap-grid" id="sleepHeatmap"></div>
+            </div>
+            <p class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</p>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span><i class="level-0"></i>No data</span>
+              <span><i class="level-1"></i>&lt;5h</span>
+              <span><i class="level-2"></i>5-7h</span>
+              <span><i class="level-3"></i>7-goal</span>
+              <span><i class="level-4"></i>Goal</span>
+            </div>
+          </section>
+
+          <details class="week-panel">
+            <summary>
+              <span class="summary-title">
                 <p class="eyebrow">This week</p>
                 <h2 id="weekTitle">Consistency</h2>
-              </div>
+              </span>
               <span id="weekLoggedCount">--</span>
-            </div>
+            </summary>
             <div class="week-grid">
               <article>
                 <span>Typical bedtime</span>
@@ -202,30 +296,14 @@
                 <small>vs previous 7</small>
               </article>
             </div>
-          </section>
+          </details>
 
-          <div class="mini-chart" id="lastSevenList"></div>
-
-          <section class="heatmap-panel" aria-labelledby="heatmapTitle">
-            <div class="heatmap-heading">
-              <div>
-                <span class="mini-label">Calendar</span>
-                <h3 id="heatmapTitle">Sleep months</h3>
-              </div>
-              <span id="heatmapRange" class="heatmap-range">Monthly</span>
-            </div>
-            <div class="heatmap-scroll" aria-label="Monthly sleep calendar">
-              <div class="heatmap-grid" id="sleepHeatmap"></div>
-            </div>
-            <p class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</p>
-            <div class="heatmap-legend" aria-hidden="true">
-              <span><i class="level-0"></i>No data</span>
-              <span><i class="level-1"></i>&lt;5h</span>
-              <span><i class="level-2"></i>5-7h</span>
-              <span><i class="level-3"></i>7-goal</span>
-              <span><i class="level-4"></i>Goal</span>
-            </div>
-          </section>
+          <details class="recent-panel">
+            <summary>
+              <span>Last 7 nights</span>
+            </summary>
+            <div class="mini-chart" id="lastSevenList"></div>
+          </details>
 
           <p class="insight" id="insightText">Add a sleep entry to see insights.</p>
         </div>

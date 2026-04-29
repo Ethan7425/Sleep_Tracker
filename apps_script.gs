@@ -19,7 +19,9 @@ const SLEEP_HEADERS = [
   "Duration Text",
   "Quality",
   "Notes",
-  "Created At"
+  "Created At",
+  "Reflection Prompt",
+  "Reflection"
 ];
 
 function doPost(e) {
@@ -47,7 +49,9 @@ function doPost(e) {
         body.durationText || "",
         body.quality || "",
         body.notes || "",
-        body.createdAt || new Date().toISOString()
+        body.createdAt || new Date().toISOString(),
+        body.reflectionPrompt || "",
+        body.reflection || ""
       ]);
 
       return jsonResponse_({
@@ -91,7 +95,9 @@ function doGet(e) {
           durationText: row[4] || "",
           quality: String(row[5] || "").toLowerCase(),
           notes: row[6] || "",
-          createdAt: formatCreatedAt_(row[7])
+          createdAt: formatCreatedAt_(row[7]),
+          reflectionPrompt: row[8] || "",
+          reflection: row[9] || ""
         };
       })
       .reverse()
@@ -228,7 +234,16 @@ function ensureHeaders_(sheet, headers) {
   if (!hasHeaders) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+    return;
   }
+
+  const existingHeaders = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).getValues()[0];
+
+  headers.forEach(function(header, index) {
+    if (!existingHeaders[index]) {
+      sheet.getRange(1, index + 1).setValue(header);
+    }
+  });
 }
 
 function normalizeProfile_(value) {

@@ -82,6 +82,33 @@
           </details>
         </div>
 
+        <div id="nightRoutineView" class="state-panel hidden">
+          <div class="night-routine-card">
+            <div class="wake-routine-heading">
+              <span>Night reset</span>
+              <strong>Finish these, then tracking starts.</strong>
+            </div>
+            <label class="reflection-field">
+              <span id="reflectionPrompt">One small win from today:</span>
+              <textarea id="reflectionInput" rows="3" maxlength="220" placeholder="Write one sentence."></textarea>
+            </label>
+            <div class="wake-routine-list">
+              <label class="wake-task">
+                <input id="nightStretchCheck" type="checkbox">
+                <span id="nightStretchText">Do one calming stretch.</span>
+              </label>
+              <label class="wake-task">
+                <input id="phoneAwayCheck" type="checkbox">
+                <span>Phone off and away from bed.</span>
+              </label>
+            </div>
+            <button class="primary-button" id="completeNightRoutineButton" type="button">
+              Start tracking
+            </button>
+            <p class="status-text" id="nightRoutineStatus"></p>
+          </div>
+        </div>
+
         <div id="activeView" class="state-panel hidden">
           <div class="sleep-orb" aria-hidden="true">
             <span class="timeline-branch branch-a"></span>

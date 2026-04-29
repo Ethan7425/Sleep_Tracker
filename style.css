@@ -176,7 +176,8 @@ body.theme-tva::after {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
@@ -616,6 +617,43 @@ h2 {
   animation: riseIn 360ms ease both;
 }
 
+.night-routine-card {
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--surface-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  animation: riseIn 360ms ease both;
+}
+
+.reflection-field {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.reflection-field span {
+  color: var(--accent);
+}
+
+.reflection-field textarea {
+  width: 100%;
+  min-height: 88px;
+  resize: vertical;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: var(--input-bg);
+  color: var(--text);
+  padding: 12px;
+  line-height: 1.35;
+}
+
+.night-routine-card .primary-button {
+  margin-top: 14px;
+}
+
 .wake-routine-heading span,
 .wake-routine-heading strong {
   display: block;
@@ -965,6 +1003,7 @@ body.theme-tva .prediction-card,
 body.theme-tva .setting-item,
 body.theme-tva .manual-panel,
 body.theme-tva .correction-panel,
+body.theme-tva .night-routine-card,
 body.theme-tva .wake-routine-card {
   border-color: rgba(255, 159, 46, 0.24);
   box-shadow:
@@ -1163,6 +1202,23 @@ body.theme-tva .state-panel:not(.hidden),
 body.theme-tva .confirmation-card:not(.hidden),
 body.theme-tva .wake-routine-card:not(.hidden) {
   animation: terminalRefresh 280ms steps(2, end) both;
+}
+
+body.theme-tva .night-routine-card {
+  background:
+    linear-gradient(90deg, rgba(246, 208, 115, 0.1) 0 4px, transparent 5px),
+    rgba(24, 12, 4, 0.34);
+}
+
+body.theme-tva .reflection-field span {
+  font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+}
+
+body.theme-tva .reflection-field textarea {
+  border-color: rgba(255, 159, 46, 0.24);
+  background: rgba(10, 7, 4, 0.58);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 128, 0.04);
 }
 
 body.theme-tva .end-button {

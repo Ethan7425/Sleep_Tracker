@@ -1,4 +1,4 @@
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhNyfY8tHNMKPafgfziaAYrQBkj5_fj4FnAFoEImjceNKP3FF8aeZPr8NOtkQpK-VK5A/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOZ8u96v0Cwmo1wtk5Cl089CC-ERdwau0pbpTNwo793QnZmfjcysJYpIhMLUwhN8-Y1Q/exec";
 
 const SESSION_KEY = "sleepSession";
 const GOAL_KEY = "sleepGoalHours";
@@ -47,6 +47,28 @@ const wakeExercises = [
   "One minute of quiet breathing before leaving the room."
 ];
 
+const nightStretches = [
+  "Forward fold: 6 slow breaths.",
+  "Child's pose: 8 slow breaths.",
+  "Legs up the wall: 1 quiet minute.",
+  "Neck release: 4 slow breaths each side.",
+  "Seated twist: 5 breaths each side.",
+  "Chest opener: clasp hands behind back for 6 breaths.",
+  "Happy baby pose: 6 slow breaths.",
+  "Butterfly stretch: 8 slow breaths."
+];
+
+const reflectionPrompts = [
+  "One small win from today:",
+  "One thing I am grateful for today:",
+  "One thing I handled today:",
+  "One thing I want to let go of tonight:",
+  "One thing that made me smile:",
+  "One thing I learned today:",
+  "One thing I want to remember from today:",
+  "One kind thing I did or noticed today:"
+];
+
 const els = {
   authGate: document.querySelector("#authGate"),
   appContent: document.querySelectorAll(".app-content"),
@@ -60,6 +82,7 @@ const els = {
   stateTitle: document.querySelector("#stateTitle"),
   currentTime: document.querySelector("#currentTime"),
   idleView: document.querySelector("#idleView"),
+  nightRoutineView: document.querySelector("#nightRoutineView"),
   activeView: document.querySelector("#activeView"),
   qualityView: document.querySelector("#qualityView"),
   predictionGrid: document.querySelector("#predictionGrid"),
@@ -67,6 +90,13 @@ const els = {
   settingsPage: document.querySelector("#settingsPage"),
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
   startSleepButton: document.querySelector("#startSleepButton"),
+  completeNightRoutineButton: document.querySelector("#completeNightRoutineButton"),
+  reflectionPrompt: document.querySelector("#reflectionPrompt"),
+  reflectionInput: document.querySelector("#reflectionInput"),
+  nightStretchCheck: document.querySelector("#nightStretchCheck"),
+  nightStretchText: document.querySelector("#nightStretchText"),
+  phoneAwayCheck: document.querySelector("#phoneAwayCheck"),
+  nightRoutineStatus: document.querySelector("#nightRoutineStatus"),
   endSleepButton: document.querySelector("#endSleepButton"),
   manualStart: document.querySelector("#manualStart"),
   manualWake: document.querySelector("#manualWake"),
@@ -126,6 +156,7 @@ const els = {
 let pendingSleep = null;
 let activeTimer = null;
 let authSession = null;
+let pendingNightRoutine = null;
 
 function init() {
   loadTheme();
@@ -155,6 +186,7 @@ function bindEvents() {
   els.settingsButton.addEventListener("click", openSettings);
   els.closeSettingsButton.addEventListener("click", closeSettings);
   els.startSleepButton.addEventListener("click", startSleep);
+  els.completeNightRoutineButton.addEventListener("click", completeNightRoutine);
   els.endSleepButton.addEventListener("click", endSleep);
   els.manualReviewButton.addEventListener("click", reviewManualSleep);
   els.wakeRoutineList.addEventListener("change", handleWakeRoutineCheck);
@@ -340,9 +372,52 @@ function renderState() {
 }
 
 function startSleep() {
-  const startTime = new Date().toISOString();
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ startTime }));
+  renderNightRoutine();
+}
+
+function renderNightRoutine() {
+  pendingNightRoutine = {
+    prompt: pickRandom(reflectionPrompts),
+    stretch: pickRandom(nightStretches)
+  };
+  els.reflectionPrompt.textContent = pendingNightRoutine.prompt;
+  els.nightStretchText.textContent = pendingNightRoutine.stretch;
+  els.reflectionInput.value = "";
+  els.nightStretchCheck.checked = false;
+  els.phoneAwayCheck.checked = false;
+  els.nightRoutineStatus.textContent = "";
+  els.stateTitle.textContent = isTvaTheme() ? "Pre-sleep protocol" : "Night routine";
   els.startSleepButton.classList.remove("pulse-ready");
+  showOnly(els.nightRoutineView);
+  window.setTimeout(() => els.reflectionInput.focus(), 120);
+}
+
+function completeNightRoutine() {
+  const reflection = els.reflectionInput.value.trim();
+
+  if (reflection.length < 3) {
+    els.nightRoutineStatus.textContent = "Write one small sentence first.";
+    els.reflectionInput.focus();
+    return;
+  }
+
+  if (!els.nightStretchCheck.checked) {
+    els.nightRoutineStatus.textContent = "Do the stretch, then tick it off.";
+    return;
+  }
+
+  if (!els.phoneAwayCheck.checked) {
+    els.nightRoutineStatus.textContent = "Put the phone away from bed, then tick it off.";
+    return;
+  }
+
+  const startTime = new Date().toISOString();
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    startTime,
+    nightReflection: reflection,
+    reflectionPrompt: pendingNightRoutine?.prompt || ""
+  }));
+  pendingNightRoutine = null;
   renderState();
 }
 
@@ -364,7 +439,12 @@ function endSleep() {
 
   const start = new Date(session.startTime);
   const wake = new Date();
-  pendingSleep = { start, wake };
+  pendingSleep = {
+    start,
+    wake,
+    nightReflection: session.nightReflection || "",
+    reflectionPrompt: session.reflectionPrompt || ""
+  };
   setCorrectionInputs(start, wake);
   updateEndedDuration();
 
@@ -420,6 +500,8 @@ async function saveSleepEntry(quality) {
     durationText: formatDuration(durationMinutes),
     quality,
     notes: buildNotesValue(),
+    reflectionPrompt: pendingSleep.reflectionPrompt || "",
+    reflection: pendingSleep.nightReflection || "",
     createdAt: wake.toISOString()
   };
 
@@ -487,7 +569,7 @@ function handleWakeRoutineCheck() {
 }
 
 function hideSleepViews() {
-  [els.idleView, els.activeView, els.qualityView].forEach((view) => view.classList.add("hidden"));
+  [els.idleView, els.nightRoutineView, els.activeView, els.qualityView].forEach((view) => view.classList.add("hidden"));
 }
 
 async function fetchDashboard() {
@@ -878,7 +960,7 @@ function getSession() {
 }
 
 function showOnly(panel) {
-  [els.idleView, els.activeView, els.qualityView].forEach((view) => view.classList.add("hidden"));
+  [els.idleView, els.nightRoutineView, els.activeView, els.qualityView].forEach((view) => view.classList.add("hidden"));
   panel.classList.remove("hidden");
 }
 
@@ -1011,6 +1093,8 @@ function normalizeEntry(entry) {
     durationText: entry.durationText || entry["Duration Text"] || formatDuration(durationMinutes),
     quality: entry.quality || entry.Quality || "",
     notes: entry.notes || entry.Notes || "",
+    reflectionPrompt: entry.reflectionPrompt || entry["Reflection Prompt"] || "",
+    reflection: entry.reflection || entry.Reflection || "",
     createdAt: entry.createdAt || entry["Created At"] || ""
   };
 }
@@ -1096,10 +1180,17 @@ function readDateTimeInput(value) {
 function buildNotesValue() {
   const note = els.noteInput.value.trim();
   const tags = getSelectedTags();
+  const noteParts = [];
 
-  if (!tags.length) return note;
-  const tagText = `tags: ${tags.join(", ")}`;
-  return note ? `${tagText} | ${note}` : tagText;
+  if (tags.length) {
+    noteParts.push(`tags: ${tags.join(", ")}`);
+  }
+
+  if (note) {
+    noteParts.push(note);
+  }
+
+  return noteParts.join(" | ");
 }
 
 function getSelectedTags() {
@@ -1157,6 +1248,10 @@ function shuffle(items) {
     [items[index], items[randomIndex]] = [items[randomIndex], items[index]];
   }
   return items;
+}
+
+function pickRandom(items) {
+  return items[Math.floor(Math.random() * items.length)];
 }
 
 function shortDate(value) {

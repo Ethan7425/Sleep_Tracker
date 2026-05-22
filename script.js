@@ -1,4 +1,4 @@
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyOZ8u96v0Cwmo1wtk5Cl089CC-ERdwau0pbpTNwo793QnZmfjcysJYpIhMLUwhN8-Y1Q/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwGGMwYgKfBB0PZ0FoXbPKSvn15IjWAgg9K4OEni_Mo3HQg9m9A0YAc41KA4h7Fe3sAlg/exec";
 
 const SESSION_KEY = "sleepSession";
 const GOAL_KEY = "sleepGoalHours";
@@ -6,6 +6,7 @@ const THEME_KEY = "sleepTheme";
 const AUTH_KEY = "sleepProfileSession";
 const MORNING_ROUTINE_KEY = "morningRoutineEnabled";
 const DEFAULT_GOAL_HOURS = 8;
+const SLEEP_UNLOCK_HOUR = 20;
 const THEMES = ["classic", "tva", "moonlight", "sunrise", "pastel", "neon"];
 
 // DEBUG AUTO-REFRESH:
@@ -72,16 +73,19 @@ const reflectionPrompts = [
 const els = {
   authGate: document.querySelector("#authGate"),
   appContent: document.querySelectorAll(".app-content"),
-  loginProfileInput: document.querySelector("#loginProfileInput"),
-  loginPinInput: document.querySelector("#loginPinInput"),
-  loginButton: document.querySelector("#loginButton"),
-  createProfileInput: document.querySelector("#createProfileInput"),
-  createPinInput: document.querySelector("#createPinInput"),
-  createProfileButton: document.querySelector("#createProfileButton"),
+  authTitle: document.querySelector("#authTitle"),
+  authDescription: document.querySelector("#authDescription"),
+  authPanelTitle: document.querySelector("#authPanelTitle"),
+  authProfileInput: document.querySelector("#authProfileInput"),
+  authPinInput: document.querySelector("#authPinInput"),
+  authSubmitButton: document.querySelector("#authSubmitButton"),
+  authModeButton: document.querySelector("#authModeButton"),
   authStatus: document.querySelector("#authStatus"),
   stateTitle: document.querySelector("#stateTitle"),
   currentTime: document.querySelector("#currentTime"),
   idleView: document.querySelector("#idleView"),
+  sleepWindowPanel: document.querySelector("#sleepWindowPanel"),
+  napPanel: document.querySelector("#napPanel"),
   nightRoutineView: document.querySelector("#nightRoutineView"),
   activeView: document.querySelector("#activeView"),
   qualityView: document.querySelector("#qualityView"),
@@ -90,6 +94,7 @@ const els = {
   settingsPage: document.querySelector("#settingsPage"),
   closeSettingsButton: document.querySelector("#closeSettingsButton"),
   startSleepButton: document.querySelector("#startSleepButton"),
+  startNapButton: document.querySelector("#startNapButton"),
   completeNightRoutineButton: document.querySelector("#completeNightRoutineButton"),
   reflectionPrompt: document.querySelector("#reflectionPrompt"),
   reflectionInput: document.querySelector("#reflectionInput"),
@@ -101,8 +106,12 @@ const els = {
   manualStart: document.querySelector("#manualStart"),
   manualWake: document.querySelector("#manualWake"),
   manualReviewButton: document.querySelector("#manualReviewButton"),
+  manualNapStart: document.querySelector("#manualNapStart"),
+  manualNapWake: document.querySelector("#manualNapWake"),
+  manualNapReviewButton: document.querySelector("#manualNapReviewButton"),
   startedAt: document.querySelector("#startedAt"),
   currentDuration: document.querySelector("#currentDuration"),
+  resultVerb: document.querySelector("#resultVerb"),
   endedDuration: document.querySelector("#endedDuration"),
   startCorrection: document.querySelector("#startCorrection"),
   wakeCorrection: document.querySelector("#wakeCorrection"),
@@ -126,7 +135,15 @@ const els = {
   lastMeta: document.querySelector("#lastMeta"),
   averageDuration: document.querySelector("#averageDuration"),
   averageMeta: document.querySelector("#averageMeta"),
+  todayNapDuration: document.querySelector("#todayNapDuration"),
+  todayNapMeta: document.querySelector("#todayNapMeta"),
   goalComparison: document.querySelector("#goalComparison"),
+  sleepStreak: document.querySelector("#sleepStreak"),
+  sleepStreakMeta: document.querySelector("#sleepStreakMeta"),
+  reflectionStreak: document.querySelector("#reflectionStreak"),
+  reflectionStreakMeta: document.querySelector("#reflectionStreakMeta"),
+  weeklyNapTotal: document.querySelector("#weeklyNapTotal"),
+  weeklyNapMeta: document.querySelector("#weeklyNapMeta"),
   weekLoggedCount: document.querySelector("#weekLoggedCount"),
   typicalBedtime: document.querySelector("#typicalBedtime"),
   bedtimeRange: document.querySelector("#bedtimeRange"),
@@ -140,6 +157,7 @@ const els = {
   bedtimeTrend: document.querySelector("#bedtimeTrend"),
   wakeTrend: document.querySelector("#wakeTrend"),
   lastSevenList: document.querySelector("#lastSevenList"),
+  reflectionList: document.querySelector("#reflectionList"),
   sleepHeatmap: document.querySelector("#sleepHeatmap"),
   heatmapRange: document.querySelector("#heatmapRange"),
   heatmapDetail: document.querySelector("#heatmapDetail"),
@@ -157,6 +175,7 @@ let pendingSleep = null;
 let activeTimer = null;
 let authSession = null;
 let pendingNightRoutine = null;
+let authMode = "create";
 
 function init() {
   loadTheme();
@@ -180,15 +199,19 @@ function startDebugAutoRefresh() {
 }
 
 function bindEvents() {
-  els.loginButton.addEventListener("click", handleLogin);
-  els.createProfileButton.addEventListener("click", handleCreateProfile);
+  els.authSubmitButton.addEventListener("click", handleAuthSubmit);
+  els.authModeButton.addEventListener("click", toggleAuthMode);
+  els.authProfileInput.addEventListener("keydown", handleAuthKeydown);
+  els.authPinInput.addEventListener("keydown", handleAuthKeydown);
   els.logoutButton.addEventListener("click", logout);
   els.settingsButton.addEventListener("click", openSettings);
   els.closeSettingsButton.addEventListener("click", closeSettings);
   els.startSleepButton.addEventListener("click", startSleep);
+  els.startNapButton.addEventListener("click", startNap);
   els.completeNightRoutineButton.addEventListener("click", completeNightRoutine);
   els.endSleepButton.addEventListener("click", endSleep);
   els.manualReviewButton.addEventListener("click", reviewManualSleep);
+  els.manualNapReviewButton.addEventListener("click", reviewManualNap);
   els.wakeRoutineList.addEventListener("change", handleWakeRoutineCheck);
   els.goalInput.addEventListener("change", saveGoal);
   els.themeToggle.addEventListener("click", handleThemeClick);
@@ -211,37 +234,56 @@ function loadAuthSession() {
   }
 }
 
-async function handleLogin() {
-  const profile = els.loginProfileInput.value.trim();
-  const pin = els.loginPinInput.value.trim();
-
-  if (!profile || !pin) {
-    setAuthStatus("Enter your profile name and PIN.");
-    return;
+function handleAuthKeydown(event) {
+  if (event.key === "Enter") {
+    handleAuthSubmit();
   }
-
-  await authenticateProfile("loginProfile", profile, pin, "Logging in...");
 }
 
-async function handleCreateProfile() {
-  const profile = els.createProfileInput.value.trim();
-  const pin = els.createPinInput.value.trim();
+function toggleAuthMode() {
+  authMode = authMode === "create" ? "login" : "create";
+  renderAuthMode();
+  setAuthStatus("");
+  els.authPinInput.value = "";
+  els.authPinInput.focus();
+}
+
+function renderAuthMode() {
+  const isCreate = authMode === "create";
+  els.authTitle.textContent = isCreate ? "First login?" : "Welcome back";
+  els.authDescription.textContent = isCreate
+    ? "Create a private sleep profile. Next time, you can log in with the same name and PIN."
+    : "Log in with your profile name and PIN to load your own sleep sheet.";
+  els.authPanelTitle.textContent = isCreate ? "Create your profile" : "Log in";
+  els.authPinInput.autocomplete = isCreate ? "new-password" : "current-password";
+  els.authPinInput.placeholder = isCreate ? "Choose a PIN" : "Your PIN";
+  els.authSubmitButton.textContent = isCreate ? "Create profile" : "Log in";
+  els.authModeButton.textContent = isCreate
+    ? "Already have an account? Log in"
+    : "New here? Create a profile";
+}
+
+async function handleAuthSubmit() {
+  const profile = els.authProfileInput.value.trim();
+  const pin = els.authPinInput.value.trim();
 
   if (!profile || !pin) {
-    setAuthStatus("Choose a profile name and PIN.");
+    setAuthStatus("Enter your profile name and PIN.", "error");
     return;
   }
 
-  if (pin.length < 4) {
-    setAuthStatus("Use at least 4 digits for the PIN.");
+  if (authMode === "create" && pin.length < 4) {
+    setAuthStatus("Use at least 4 digits for the PIN.", "error");
     return;
   }
 
-  await authenticateProfile("createProfile", profile, pin, "Creating profile...");
+  const action = authMode === "create" ? "createProfile" : "loginProfile";
+  const loadingText = authMode === "create" ? "Creating profile..." : "Logging in...";
+  await authenticateProfile(action, profile, pin, loadingText);
 }
 
 async function authenticateProfile(action, profile, pin, loadingText) {
-  setAuthStatus(loadingText);
+  setAuthStatus(loadingText, "loading");
   setAuthButtons(true);
 
   try {
@@ -251,15 +293,28 @@ async function authenticateProfile(action, profile, pin, loadingText) {
       pin
     };
     localStorage.setItem(AUTH_KEY, JSON.stringify(authSession));
-    els.loginPinInput.value = "";
-    els.createPinInput.value = "";
+    els.authPinInput.value = "";
     setAuthStatus("");
     showApp();
   } catch (error) {
-    setAuthStatus(error.message || "Authentication failed.");
+    setAuthStatus(authErrorMessage(error), "error");
   } finally {
     setAuthButtons(false);
   }
+}
+
+function authErrorMessage(error) {
+  const message = error.message || "Authentication failed.";
+
+  if (/wrong pin|profile not found/i.test(message)) {
+    return "Profile name or PIN is wrong. Check both and try again.";
+  }
+
+  if (/already exists/i.test(message)) {
+    return "That profile already exists. Use Log in instead.";
+  }
+
+  return message;
 }
 
 function logout() {
@@ -274,6 +329,7 @@ function showAuth() {
   els.authGate.classList.remove("hidden");
   els.appContent.forEach((section) => section.classList.add("hidden"));
   els.dashboardLoading.classList.add("hidden");
+  renderAuthMode();
 }
 
 function showApp() {
@@ -285,13 +341,15 @@ function showApp() {
   fetchDashboard();
 }
 
-function setAuthStatus(message) {
+function setAuthStatus(message, state = "") {
   els.authStatus.textContent = message;
+  els.authStatus.classList.toggle("hidden", !message);
+  els.authStatus.dataset.state = state;
 }
 
 function setAuthButtons(isLoading) {
-  els.loginButton.disabled = isLoading;
-  els.createProfileButton.disabled = isLoading;
+  els.authSubmitButton.disabled = isLoading;
+  els.authModeButton.disabled = isLoading;
 }
 
 function getAuthPayload() {
@@ -352,8 +410,15 @@ function renderTagButtons() {
 function tickClock() {
   const now = new Date();
   els.currentTime.textContent = formatTime(now, { withSeconds: isTvaTheme() });
+  renderIdleActions(now);
   renderPredictions(now);
   updateActiveDuration();
+}
+
+function renderIdleActions(now = new Date()) {
+  const unlocked = isSleepUnlocked(now);
+  els.sleepWindowPanel.classList.toggle("hidden", !unlocked);
+  els.napPanel.classList.toggle("hidden", unlocked);
 }
 
 function renderState() {
@@ -368,11 +433,21 @@ function renderState() {
 
   els.stateTitle.textContent = stateTitle("ready");
   showOnly(els.idleView);
+  renderIdleActions();
   clearInterval(activeTimer);
 }
 
 function startSleep() {
   renderNightRoutine();
+}
+
+function startNap() {
+  const startTime = new Date().toISOString();
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    startTime,
+    entryType: "nap"
+  }));
+  renderState();
 }
 
 function renderNightRoutine() {
@@ -414,6 +489,7 @@ function completeNightRoutine() {
   const startTime = new Date().toISOString();
   localStorage.setItem(SESSION_KEY, JSON.stringify({
     startTime,
+    entryType: "sleep",
     nightReflection: reflection,
     reflectionPrompt: pendingNightRoutine?.prompt || ""
   }));
@@ -422,8 +498,10 @@ function completeNightRoutine() {
 }
 
 function showActive(session) {
-  els.stateTitle.textContent = stateTitle("active");
+  const isNap = session.entryType === "nap";
+  els.stateTitle.textContent = isNap ? stateTitle("napActive") : stateTitle("active");
   els.startedAt.textContent = formatTime(new Date(session.startTime));
+  els.endSleepButton.textContent = isNap ? "End nap" : "End sleep";
   showOnly(els.activeView);
   updateActiveDuration();
   clearInterval(activeTimer);
@@ -442,13 +520,15 @@ function endSleep() {
   pendingSleep = {
     start,
     wake,
+    entryType: session.entryType || "sleep",
     nightReflection: session.nightReflection || "",
     reflectionPrompt: session.reflectionPrompt || ""
   };
   setCorrectionInputs(start, wake);
   updateEndedDuration();
 
-  els.stateTitle.textContent = stateTitle("complete");
+  els.stateTitle.textContent = pendingSleep.entryType === "nap" ? stateTitle("napComplete") : stateTitle("complete");
+  els.resultVerb.textContent = pendingSleep.entryType === "nap" ? "napped" : "slept";
   els.saveStatus.textContent = "";
   showOnly(els.qualityView);
 }
@@ -465,10 +545,32 @@ function reviewManualSleep() {
     return;
   }
 
-  pendingSleep = { start, wake, isManual: true };
+  pendingSleep = { start, wake, entryType: "sleep", isManual: true };
   setCorrectionInputs(start, wake);
   updateEndedDuration();
   els.stateTitle.textContent = stateTitle("manual");
+  els.resultVerb.textContent = "slept";
+  els.saveStatus.textContent = "";
+  showOnly(els.qualityView);
+}
+
+function reviewManualNap() {
+  const start = readTodayTimeInput(els.manualNapStart.value);
+  const wake = readTodayTimeInput(els.manualNapWake.value);
+
+  if (!start || !wake || wake <= start) {
+    els.manualNapReviewButton.textContent = "Check the times";
+    window.setTimeout(() => {
+      els.manualNapReviewButton.textContent = "Continue";
+    }, 1600);
+    return;
+  }
+
+  pendingSleep = { start, wake, entryType: "nap", isManual: true };
+  setCorrectionInputs(start, wake);
+  updateEndedDuration();
+  els.stateTitle.textContent = stateTitle("napComplete");
+  els.resultVerb.textContent = "napped";
   els.saveStatus.textContent = "";
   showOnly(els.qualityView);
 }
@@ -493,20 +595,22 @@ async function saveSleepEntry(quality) {
   const entry = {
     action: "addSleepEntry",
     ...auth,
-    date: getSleepLogDate(start),
+    entryType: pendingSleep.entryType || "sleep",
+    date: pendingSleep.entryType === "nap" ? formatDateForSheet(start) : getSleepLogDate(start),
     sleepStart: formatTime(start),
     wakeTime: formatTime(wake),
     durationMinutes,
     durationText: formatDuration(durationMinutes),
     quality,
     notes: buildNotesValue(),
-    reflectionPrompt: pendingSleep.reflectionPrompt || "",
-    reflection: pendingSleep.nightReflection || "",
+    reflectionPrompt: pendingSleep.entryType === "nap" ? "" : pendingSleep.reflectionPrompt || "",
+    reflection: pendingSleep.entryType === "nap" ? "" : pendingSleep.nightReflection || "",
     createdAt: wake.toISOString()
   };
 
   setSaving(true);
   els.saveStatus.textContent = "Saving...";
+  const savedEntryType = pendingSleep.entryType || "sleep";
 
   try {
     await sendJsonRequest(entry);
@@ -517,13 +621,14 @@ async function saveSleepEntry(quality) {
     els.confirmationCard.classList.remove("hidden");
     els.saveStatus.textContent = "";
 
-    if (isMorningRoutineEnabled()) {
+    if (savedEntryType !== "nap" && isMorningRoutineEnabled()) {
       renderWakeRoutine();
       hideSleepViews();
       els.stateTitle.textContent = stateTitle("routine");
     } else {
       showOnly(els.idleView);
       els.stateTitle.textContent = stateTitle("ready");
+      renderIdleActions();
     }
 
     fetchDashboard();
@@ -645,12 +750,23 @@ async function parseJsonResponse(response) {
 }
 
 function renderDashboard(entries) {
-  const sorted = entries
+  const normalizedEntries = entries
     .map(normalizeEntry)
-    .filter(Boolean)
+    .filter(Boolean);
+  const sorted = normalizedEntries
+    .filter((entry) => entry.entryType !== "nap")
     .sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+  const sortedNaps = normalizedEntries
+    .filter((entry) => entry.entryType === "nap")
+    .sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
+  const todayNaps = napsForDate(sortedNaps, formatDateForSheet(new Date()));
+  const entriesByDate = groupEntriesByDate(normalizedEntries);
 
   els.dashboardContent.classList.remove("hidden");
+  renderTodayNapSummary(todayNaps);
+  renderNapStats(sortedNaps);
+  renderReflectionHistory(sorted);
+  renderGentleStreaks(sorted);
 
   if (!sorted.length) {
     els.lastDuration.textContent = "--";
@@ -661,7 +777,8 @@ function renderDashboard(entries) {
     renderWeekStats([], getGoalHours() * 60);
     renderTrendStats([], []);
     els.lastSevenList.innerHTML = "";
-    renderHeatmap([], getGoalHours() * 60);
+    els.reflectionList.innerHTML = '<p class="empty-note">No reflections yet.</p>';
+    renderHeatmap([], getGoalHours() * 60, entriesByDate);
     els.insightText.textContent = "Add a sleep entry to see insights.";
     return;
   }
@@ -672,9 +789,11 @@ function renderDashboard(entries) {
   const averageMinutes = Math.round(recent.reduce((sum, entry) => sum + entry.durationMinutes, 0) / recent.length);
   const goalMinutes = getGoalHours() * 60;
   const goalDiff = last.durationMinutes - goalMinutes;
+  const napTotal = totalDuration(todayNaps);
+  const napSuffix = napTotal ? ` · ${formatDuration(napTotal)} nap today` : "";
 
   els.lastDuration.textContent = last.durationText;
-  els.lastMeta.textContent = `${qualityDisplay(last.quality, "No rating")} · ${last.sleepStart} to ${last.wakeTime}`;
+  els.lastMeta.textContent = `${qualityDisplay(last.quality, "No rating")} · ${last.sleepStart} to ${last.wakeTime}${napSuffix}`;
   els.averageDuration.textContent = formatDuration(averageMinutes);
   els.averageMeta.textContent = `${recent.length} recent ${recent.length === 1 ? "entry" : "entries"}`;
   els.goalComparison.textContent = `${goalDiff >= 0 ? "+" : "-"}${formatDuration(Math.abs(goalDiff))}`;
@@ -692,11 +811,123 @@ function renderDashboard(entries) {
     `;
   }).join("");
 
-  renderHeatmap(sorted, goalMinutes);
+  renderHeatmap(sorted, goalMinutes, entriesByDate);
   els.insightText.textContent = makeInsight(last, averageMinutes, goalMinutes);
 }
 
-function renderHeatmap(entries, goalMinutes) {
+function renderTodayNapSummary(naps) {
+  const napTotal = totalDuration(naps);
+
+  if (!napTotal) {
+    els.todayNapDuration.textContent = "--";
+    els.todayNapMeta.textContent = "No naps logged today";
+    return;
+  }
+
+  els.todayNapDuration.textContent = formatDuration(napTotal);
+  els.todayNapMeta.textContent = naps
+    .map((nap) => `${nap.sleepStart} to ${nap.wakeTime}`)
+    .join(" · ");
+}
+
+function renderNapStats(naps) {
+  const since = new Date();
+  since.setDate(since.getDate() - 6);
+  const startKey = formatDateForSheet(startOfDay(since));
+  const weekNaps = naps.filter((nap) => nap.date >= startKey);
+  const totalMinutes = totalDuration(weekNaps);
+
+  els.weeklyNapTotal.textContent = totalMinutes ? formatDuration(totalMinutes) : "--";
+  els.weeklyNapMeta.textContent = weekNaps.length
+    ? `${weekNaps.length} ${weekNaps.length === 1 ? "nap" : "naps"} · Avg ${formatDuration(Math.round(totalMinutes / weekNaps.length))}`
+    : "No naps this week";
+}
+
+function renderReflectionHistory(entries) {
+  const reflections = entries
+    .filter((entry) => entry.reflection)
+    .slice(0, 5);
+
+  if (!reflections.length) {
+    els.reflectionList.innerHTML = '<p class="empty-note">No reflections yet.</p>';
+    return;
+  }
+
+  els.reflectionList.innerHTML = reflections.map((entry) => `
+    <article class="reflection-card">
+      <span>${escapeHtml(shortDisplayDate(entry.date))}</span>
+      <strong>${escapeHtml(entry.reflectionPrompt || "Reflection")}</strong>
+      <p>${escapeHtml(entry.reflection)}</p>
+    </article>
+  `).join("");
+}
+
+function renderGentleStreaks(entries) {
+  const loggedDates = new Set(entries.map((entry) => entry.date).filter(Boolean));
+  const reflectionDates = new Set(entries
+    .filter((entry) => entry.reflection)
+    .map((entry) => entry.date)
+    .filter(Boolean));
+  const sleepStreak = countDateStreak(loggedDates);
+  const reflectionStreak = countDateStreak(reflectionDates);
+  const thisWeekLogged = countDatesSince(loggedDates, 6);
+  const thisWeekReflections = countDatesSince(reflectionDates, 6);
+
+  els.sleepStreak.textContent = `${sleepStreak} ${sleepStreak === 1 ? "day" : "days"}`;
+  els.sleepStreakMeta.textContent = `${thisWeekLogged}/7 logged this week`;
+  els.reflectionStreak.textContent = `${reflectionStreak} ${reflectionStreak === 1 ? "day" : "days"}`;
+  els.reflectionStreakMeta.textContent = `${thisWeekReflections}/7 reflections this week`;
+}
+
+function napsForDate(naps, dateKey) {
+  return naps.filter((nap) => nap.date === dateKey);
+}
+
+function totalDuration(entries) {
+  return entries.reduce((sum, entry) => sum + entry.durationMinutes, 0);
+}
+
+function groupEntriesByDate(entries) {
+  const grouped = new Map();
+
+  entries.forEach((entry) => {
+    const dayEntries = grouped.get(entry.date) || [];
+    dayEntries.push(entry);
+    grouped.set(entry.date, dayEntries);
+  });
+
+  return grouped;
+}
+
+function countDateStreak(dateKeys) {
+  let streak = 0;
+  const cursor = startOfDay(new Date());
+
+  if (!dateKeys.has(formatDateForSheet(cursor))) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  while (dateKeys.has(formatDateForSheet(cursor))) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return streak;
+}
+
+function countDatesSince(dateKeys, daysBack) {
+  const cursor = startOfDay(new Date());
+  const dates = new Set();
+
+  for (let offset = 0; offset <= daysBack; offset += 1) {
+    dates.add(formatDateForSheet(cursor));
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return [...dateKeys].filter((dateKey) => dates.has(dateKey)).length;
+}
+
+function renderHeatmap(entries, goalMinutes, allEntriesByDate = new Map()) {
   const today = startOfDay(new Date());
   const entriesByDate = new Map();
 
@@ -714,7 +945,7 @@ function renderHeatmap(entries, goalMinutes) {
   let monthCursor = new Date(firstMonth);
 
   while (monthCursor <= lastMonth) {
-    months.push(renderCalendarMonth(monthCursor, today, entriesByDate, goalMinutes));
+    months.push(renderCalendarMonth(monthCursor, today, entriesByDate, goalMinutes, allEntriesByDate));
     monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 1);
   }
 
@@ -725,7 +956,7 @@ function renderHeatmap(entries, goalMinutes) {
     : "Tap a day to see the date.";
 }
 
-function renderCalendarMonth(monthDate, today, entriesByDate, goalMinutes) {
+function renderCalendarMonth(monthDate, today, entriesByDate, goalMinutes, allEntriesByDate = new Map()) {
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
   const firstDay = new Date(year, month, 1);
@@ -741,18 +972,20 @@ function renderCalendarMonth(monthDate, today, entriesByDate, goalMinutes) {
     const cellDate = new Date(year, month, day);
     const dateKey = formatDateForSheet(cellDate);
     const dayEntries = entriesByDate.get(dateKey) || [];
+    const allDayEntries = allEntriesByDate.get(dateKey) || dayEntries;
     const entry = latestEntry(dayEntries);
     const isFuture = cellDate > today;
     const isToday = formatDateForSheet(cellDate) === formatDateForSheet(today);
     const level = entry && !isFuture ? heatmapLevel(entry.durationMinutes, goalMinutes) : 0;
-    const detail = makeDayDetail(cellDate, dayEntries);
+    const detail = makeDayDetailHtml(cellDate, allDayEntries);
+    const label = makeDayAriaLabel(cellDate, allDayEntries);
 
     cells.push(`
       <button
-        class="heatmap-cell level-${level}${dayEntries.length > 1 ? " has-multiple" : ""}${isFuture ? " is-future" : ""}${isToday ? " is-today" : ""}"
+        class="heatmap-cell level-${level}${allDayEntries.length > 1 ? " has-multiple" : ""}${isFuture ? " is-future" : ""}${isToday ? " is-today" : ""}"
         type="button"
         data-detail="${escapeAttribute(detail)}"
-        aria-label="${escapeAttribute(detail)}"
+        aria-label="${escapeAttribute(label)}"
       >${day}</button>
     `);
   }
@@ -781,7 +1014,7 @@ function showHeatmapDetail(event) {
     selectedCell.classList.remove("is-selected");
   });
   cell.classList.add("is-selected");
-  els.heatmapDetail.textContent = cell.dataset.detail;
+  els.heatmapDetail.innerHTML = cell.dataset.detail;
 }
 
 function latestEntry(entries) {
@@ -810,6 +1043,52 @@ function makeDayDetail(date, entries) {
   });
 
   return `${longDate(date)} - ${details.join(" | ")}`;
+}
+
+function makeDayDetailHtml(date, entries) {
+  if (!entries.length) {
+    return `
+      <article class="day-detail-card">
+        <span>${escapeHtml(longDate(date))}</span>
+        <strong>No entry</strong>
+        <p>No sleep or nap logged for this day.</p>
+      </article>
+    `;
+  }
+
+  const sleeps = entries.filter((entry) => entry.entryType !== "nap");
+  const naps = entries.filter((entry) => entry.entryType === "nap");
+  const sleepText = sleeps.length
+    ? sleeps.map((entry) => {
+      const quality = entry.quality ? ` · ${qualityDisplay(entry.quality)}` : "";
+      return `${escapeHtml(entry.durationText)} · ${escapeHtml(entry.sleepStart)}-${escapeHtml(entry.wakeTime)}${escapeHtml(quality)}`;
+    }).join("<br>")
+    : "No night sleep";
+  const napText = naps.length
+    ? `${formatDuration(totalDuration(naps))} · ${naps.map((nap) => `${nap.sleepStart}-${nap.wakeTime}`).join(", ")}`
+    : "No naps";
+  const reflection = sleeps.find((entry) => entry.reflection);
+  const notes = entries.map((entry) => entry.notes).filter(Boolean);
+
+  return `
+    <article class="day-detail-card">
+      <span>${escapeHtml(longDate(date))}</span>
+      <strong>${sleepText}</strong>
+      <p><b>Naps:</b> ${escapeHtml(napText)}</p>
+      ${reflection ? `<p><b>${escapeHtml(reflection.reflectionPrompt || "Reflection")}</b> ${escapeHtml(reflection.reflection)}</p>` : ""}
+      ${notes.length ? `<p><b>Notes:</b> ${escapeHtml(notes.join(" | "))}</p>` : ""}
+    </article>
+  `;
+}
+
+function makeDayAriaLabel(date, entries) {
+  if (!entries.length) return `${longDate(date)} - no entry`;
+  const sleep = entries.find((entry) => entry.entryType !== "nap");
+  const naps = entries.filter((entry) => entry.entryType === "nap");
+  const parts = [];
+  if (sleep) parts.push(`sleep ${sleep.durationText}`);
+  if (naps.length) parts.push(`naps ${formatDuration(totalDuration(naps))}`);
+  return `${longDate(date)} - ${parts.join(", ")}`;
 }
 
 function monthSummaryLabel(year, month, entriesByDate) {
@@ -1052,6 +1331,8 @@ function stateTitle(state) {
       ready: "Ready to sleep?",
       active: "Sleep in progress",
       complete: "Sleep complete",
+      napActive: "Nap in progress",
+      napComplete: "Nap complete",
       manual: "Manual sleep",
       routine: "Start clean"
     }[state];
@@ -1061,9 +1342,16 @@ function stateTitle(state) {
     ready: "Sleep protocol armed",
     active: "Timeline recording",
     complete: "Protocol logged",
+    napActive: "Short rest recording",
+    napComplete: "Rest logged",
     manual: "Manual report",
     routine: "Reset sequence"
   }[state];
+}
+
+function isSleepUnlocked(date = new Date()) {
+  const hour = date.getHours();
+  return hour >= SLEEP_UNLOCK_HOUR || hour < 4;
 }
 
 function saveGoal() {
@@ -1087,6 +1375,7 @@ function normalizeEntry(entry) {
 
   return {
     date: entry.date || entry.Date || "",
+    entryType: (entry.entryType || entry["Entry Type"] || "sleep").toLowerCase(),
     sleepStart: entry.sleepStart || entry["Sleep Start"] || "--",
     wakeTime: entry.wakeTime || entry["Wake Time"] || "--",
     durationMinutes,
@@ -1177,6 +1466,15 @@ function readDateTimeInput(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function readTodayTimeInput(value) {
+  const match = String(value || "").match(/^(\d{2}):(\d{2})$/);
+  if (!match) return null;
+
+  const date = new Date();
+  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  return date;
+}
+
 function buildNotesValue() {
   const note = els.noteInput.value.trim();
   const tags = getSelectedTags();
@@ -1258,6 +1556,12 @@ function shortDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value || "--";
   return new Intl.DateTimeFormat([], { weekday: "short" }).format(date);
+}
+
+function shortDisplayDate(value) {
+  const date = parseDateKey(value) || new Date(value);
+  if (Number.isNaN(date.getTime())) return value || "--";
+  return new Intl.DateTimeFormat([], { month: "short", day: "numeric" }).format(date);
 }
 
 function shortMonth(date) {

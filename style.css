@@ -204,7 +204,7 @@ textarea {
 }
 
 .auth-card {
-  min-height: 520px;
+  min-height: 500px;
   padding: 26px 20px;
   border-radius: 32px;
 }
@@ -222,6 +222,12 @@ textarea {
   display: grid;
   gap: 14px;
   margin-top: 22px;
+}
+
+.auth-panel {
+  max-width: 430px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .auth-grid article {
@@ -258,6 +264,41 @@ textarea {
 .auth-grid .primary-button,
 .auth-grid .secondary-button {
   margin-top: 14px;
+}
+
+.text-button {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-2);
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.text-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.auth-banner {
+  margin: 16px auto 0;
+  max-width: 430px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(255, 145, 136, 0.13);
+  border: 1px solid rgba(255, 145, 136, 0.28);
+  color: #ffd0cb;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.auth-banner[data-state="loading"] {
+  background: color-mix(in srgb, var(--accent-2) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent-2) 30%, transparent);
+  color: var(--text);
 }
 
 .top-row,
@@ -497,19 +538,56 @@ h2 {
   border: 1px solid color-mix(in srgb, var(--accent-2) 30%, transparent);
 }
 
-.manual-panel {
+.manual-panel,
+.manual-nap-panel {
   margin-top: 14px;
   padding: 13px 14px;
   border-radius: 18px;
   background: color-mix(in srgb, var(--surface-soft) 78%, transparent);
 }
 
-.manual-panel summary {
+.nap-panel {
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 28%, transparent);
+  border-radius: 20px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 58%),
+    var(--surface-soft);
+}
+
+.nap-panel span,
+.nap-panel strong,
+.nap-panel p {
+  display: block;
+}
+
+.nap-panel span {
+  color: var(--accent-2);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nap-panel strong {
+  margin-top: 4px;
+  font-size: 1.08rem;
+}
+
+.nap-panel p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.manual-panel summary,
+.manual-nap-panel summary {
   color: var(--muted);
   font-weight: 850;
 }
 
-.manual-panel label {
+.manual-panel label,
+.manual-nap-panel label {
   display: grid;
   gap: 7px;
   margin-top: 13px;
@@ -540,6 +618,7 @@ h2 {
 
 .correction-panel input,
 .manual-panel input,
+.manual-nap-panel input,
 .goal-control input {
   width: 100%;
   min-height: 46px;
@@ -1001,7 +1080,9 @@ body.theme-tva .trend-grid article,
 body.theme-tva .calendar-month,
 body.theme-tva .prediction-card,
 body.theme-tva .setting-item,
+body.theme-tva .nap-panel,
 body.theme-tva .manual-panel,
+body.theme-tva .manual-nap-panel,
 body.theme-tva .correction-panel,
 body.theme-tva .night-routine-card,
 body.theme-tva .wake-routine-card {
@@ -1107,7 +1188,8 @@ body.theme-tva .secondary-button,
 body.theme-tva .quality-button,
 body.theme-tva .tag-button,
 body.theme-tva .nav-button,
-body.theme-tva .back-button {
+body.theme-tva .back-button,
+body.theme-tva .text-button {
   position: relative;
   overflow: hidden;
   border-color: rgba(255, 159, 46, 0.28);
@@ -1117,6 +1199,30 @@ body.theme-tva .back-button {
   box-shadow:
     inset 0 -2px 0 rgba(0, 0, 0, 0.22),
     inset 0 1px 0 rgba(255, 238, 184, 0.08);
+}
+
+body.theme-tva .text-button {
+  border: 1px solid rgba(255, 159, 46, 0.2);
+  border-radius: 12px;
+  color: #ffd37a;
+}
+
+body.theme-tva .auth-banner {
+  background:
+    linear-gradient(90deg, rgba(255, 112, 74, 0.16) 0 4px, transparent 5px),
+    rgba(48, 20, 10, 0.5);
+  border-color: rgba(255, 112, 74, 0.34);
+  color: #ffd0b8;
+  font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.02em;
+}
+
+body.theme-tva .auth-banner[data-state="loading"] {
+  background:
+    linear-gradient(90deg, rgba(246, 208, 115, 0.12) 0 4px, transparent 5px),
+    rgba(24, 12, 4, 0.38);
+  border-color: rgba(255, 159, 46, 0.24);
+  color: #ffd37a;
 }
 
 body.theme-tva .time-pill {
@@ -1205,6 +1311,12 @@ body.theme-tva .wake-routine-card:not(.hidden) {
 }
 
 body.theme-tva .night-routine-card {
+  background:
+    linear-gradient(90deg, rgba(246, 208, 115, 0.1) 0 4px, transparent 5px),
+    rgba(24, 12, 4, 0.34);
+}
+
+body.theme-tva .nap-panel {
   background:
     linear-gradient(90deg, rgba(246, 208, 115, 0.1) 0 4px, transparent 5px),
     rgba(24, 12, 4, 0.34);
@@ -1353,9 +1465,12 @@ body.theme-tva .day-name {
 
 body.theme-tva .metric-card,
 body.theme-tva .goal-card,
+body.theme-tva .mini-stats-grid article,
 body.theme-tva .calendar-month,
 body.theme-tva .week-grid article,
-body.theme-tva .trend-grid article {
+body.theme-tva .trend-grid article,
+body.theme-tva .reflection-card,
+body.theme-tva .day-detail-card {
   background:
     linear-gradient(180deg, rgba(246, 208, 115, 0.08) 0 34px, transparent 35px),
     linear-gradient(135deg, rgba(255, 159, 46, 0.08), transparent 48%),
@@ -1364,9 +1479,12 @@ body.theme-tva .trend-grid article {
 
 body.theme-tva .metric-card::before,
 body.theme-tva .goal-card::before,
+body.theme-tva .mini-stats-grid article::before,
 body.theme-tva .calendar-month::before,
 body.theme-tva .week-grid article::before,
-body.theme-tva .trend-grid article::before {
+body.theme-tva .trend-grid article::before,
+body.theme-tva .reflection-card::before,
+body.theme-tva .day-detail-card::before {
   content: "";
   position: absolute;
   top: -1px;
@@ -1423,9 +1541,12 @@ body.theme-tva .regularity-card::after {
 
 body.theme-tva .metric-card,
 body.theme-tva .goal-card,
+body.theme-tva .mini-stats-grid article,
 body.theme-tva .calendar-month,
 body.theme-tva .week-grid article,
-body.theme-tva .trend-grid article {
+body.theme-tva .trend-grid article,
+body.theme-tva .reflection-card,
+body.theme-tva .day-detail-card {
   position: relative;
 }
 
@@ -1588,6 +1709,36 @@ body.theme-pastel .primary-button {
   background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
 }
 
+.mini-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.mini-stats-grid article {
+  padding: 13px 14px;
+  border: 1px solid var(--surface-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
+}
+
+.mini-stats-grid span,
+.mini-stats-grid small {
+  display: block;
+  color: var(--muted);
+}
+
+.mini-stats-grid strong {
+  display: block;
+  margin: 5px 0 3px;
+  font-size: 1.16rem;
+}
+
+.mini-stats-grid small {
+  color: var(--soft);
+}
+
 .week-panel {
   margin-top: 16px;
   padding-top: 18px;
@@ -1713,6 +1864,47 @@ body.theme-pastel .primary-button {
 
 .recent-panel {
   margin-top: 8px;
+}
+
+.reflection-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.reflection-card {
+  padding: 13px 14px;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+
+.reflection-card span,
+.reflection-card strong,
+.reflection-card p {
+  display: block;
+}
+
+.reflection-card span {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.reflection-card strong {
+  margin-top: 5px;
+  font-size: 0.9rem;
+}
+
+.reflection-card p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.empty-note {
+  margin: 8px 0 0;
+  color: var(--soft);
 }
 
 .heatmap-panel {
@@ -1903,6 +2095,38 @@ body.theme-pastel .primary-button {
   color: var(--accent);
   font-size: 0.88rem;
   line-height: 1.35;
+}
+
+.day-detail-card {
+  padding: 12px;
+  border: 1px solid var(--surface-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-soft) 82%, transparent);
+  color: var(--text);
+}
+
+.day-detail-card span,
+.day-detail-card strong,
+.day-detail-card p {
+  display: block;
+}
+
+.day-detail-card span {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.day-detail-card strong {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+.day-detail-card p {
+  margin: 8px 0 0;
+  color: var(--muted);
 }
 
 .heatmap-legend {
@@ -2228,6 +2452,10 @@ body.theme-pastel .primary-button {
 
   .summary-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .mini-stats-grid {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .settings-grid {

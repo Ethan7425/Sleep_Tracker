@@ -21,7 +21,8 @@ const SLEEP_HEADERS = [
   "Notes",
   "Created At",
   "Reflection Prompt",
-  "Reflection"
+  "Reflection",
+  "Entry Type"
 ];
 
 function doPost(e) {
@@ -51,7 +52,8 @@ function doPost(e) {
         body.notes || "",
         body.createdAt || new Date().toISOString(),
         body.reflectionPrompt || "",
-        body.reflection || ""
+        body.reflection || "",
+        normalizeEntryType_(body.entryType)
       ]);
 
       return jsonResponse_({
@@ -97,7 +99,8 @@ function doGet(e) {
           notes: row[6] || "",
           createdAt: formatCreatedAt_(row[7]),
           reflectionPrompt: row[8] || "",
-          reflection: row[9] || ""
+          reflection: row[9] || "",
+          entryType: normalizeEntryType_(row[10])
         };
       })
       .reverse()
@@ -242,6 +245,11 @@ function ensureHeaders_(sheet, headers) {
   headers.forEach(function(header, index) {
     if (!existingHeaders[index]) {
       sheet.getRange(1, index + 1).setValue(header);
+      return;
+    }
+
+    if (header === "Entry Type" && existingHeaders[index] === "Night Stretch") {
+      sheet.getRange(1, index + 1).setValue(header);
     }
   });
 }
@@ -268,6 +276,10 @@ function normalizePin_(value) {
   }
 
   return pin;
+}
+
+function normalizeEntryType_(value) {
+  return String(value || "").toLowerCase() === "nap" ? "nap" : "sleep";
 }
 
 function hashPin_(pin, salt) {

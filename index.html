@@ -11,38 +11,28 @@
     <main class="app-shell">
       <section class="auth-card" id="authGate">
         <p class="eyebrow">Sleep Tracker</p>
-        <h1>Welcome</h1>
-        <p class="muted">Create a private sleep profile or sign in with your PIN to load your own sheet.</p>
+        <h1 id="authTitle">First login?</h1>
+        <p class="muted" id="authDescription">Create a private sleep profile. Next time, you can log in with the same name and PIN.</p>
 
         <div class="auth-grid">
-          <article>
-            <h2>Log in</h2>
+          <article class="auth-panel">
+            <h2 id="authPanelTitle">Create your profile</h2>
             <label>
               Profile name
-              <input id="loginProfileInput" type="text" autocomplete="username" placeholder="Ethan">
+              <input id="authProfileInput" type="text" autocomplete="username" placeholder="Ethan">
             </label>
             <label>
               PIN
-              <input id="loginPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="1234">
+              <input id="authPinInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Choose a PIN">
             </label>
-            <button class="primary-button" id="loginButton" type="button">Log in</button>
-          </article>
-
-          <article>
-            <h2>Sign up</h2>
-            <label>
-              Profile name
-              <input id="createProfileInput" type="text" autocomplete="username" placeholder="Ethan">
-            </label>
-            <label>
-              PIN
-              <input id="createPinInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Choose a PIN">
-            </label>
-            <button class="secondary-button" id="createProfileButton" type="button">Create profile</button>
+            <button class="primary-button" id="authSubmitButton" type="button">Create profile</button>
+            <button class="text-button" id="authModeButton" type="button">
+              Already have an account? Log in
+            </button>
           </article>
         </div>
 
-        <p class="status-text" id="authStatus"></p>
+        <p class="auth-banner hidden" id="authStatus"></p>
       </section>
 
       <section class="hero-card app-content hidden" aria-live="polite">
@@ -61,11 +51,35 @@
         </div>
 
         <div id="idleView" class="state-panel">
-          <p class="muted">If you sleep now and wake at 08:00:</p>
-          <div class="prediction-grid" id="predictionGrid"></div>
-          <button class="primary-button pulse-ready" id="startSleepButton" type="button">
-            Start sleep
-          </button>
+          <div id="sleepWindowPanel">
+            <p class="muted">If you sleep now and wake at 08:00:</p>
+            <div class="prediction-grid" id="predictionGrid"></div>
+            <button class="primary-button pulse-ready" id="startSleepButton" type="button">
+              Start sleep
+            </button>
+          </div>
+          <div class="nap-panel" id="napPanel">
+            <span>Day mode</span>
+            <strong>Need a quick reset?</strong>
+            <p>Start a nap without the night routine. Night sleep unlocks again at 20:00.</p>
+            <button class="secondary-button" id="startNapButton" type="button">
+              Start nap
+            </button>
+            <details class="manual-nap-panel">
+              <summary>Add nap manually</summary>
+              <label>
+                Nap start
+                <input id="manualNapStart" type="time">
+              </label>
+              <label>
+                Wake time
+                <input id="manualNapWake" type="time">
+              </label>
+              <button class="secondary-button" id="manualNapReviewButton" type="button">
+                Continue
+              </button>
+            </details>
+          </div>
           <details class="manual-panel">
             <summary>Add sleep manually</summary>
             <label>
@@ -132,7 +146,7 @@
         </div>
 
         <div id="qualityView" class="state-panel hidden">
-          <p class="result-line">You slept <strong id="endedDuration">--</strong></p>
+          <p class="result-line">You <span id="resultVerb">slept</span> <strong id="endedDuration">--</strong></p>
 
           <details class="correction-panel">
             <summary>Adjust times or add a note</summary>
@@ -247,12 +261,35 @@
               <strong id="averageDuration">--</strong>
               <small id="averageMeta">--</small>
             </article>
+            <article class="metric-card">
+              <span>Naps today</span>
+              <strong id="todayNapDuration">--</strong>
+              <small id="todayNapMeta">--</small>
+            </article>
           </div>
 
           <article class="goal-card">
             <span>Compared with goal</span>
             <strong id="goalComparison">--</strong>
           </article>
+
+          <div class="mini-stats-grid">
+            <article>
+              <span>Sleep streak</span>
+              <strong id="sleepStreak">--</strong>
+              <small id="sleepStreakMeta">--</small>
+            </article>
+            <article>
+              <span>Reflections</span>
+              <strong id="reflectionStreak">--</strong>
+              <small id="reflectionStreakMeta">--</small>
+            </article>
+            <article>
+              <span>Naps this week</span>
+              <strong id="weeklyNapTotal">--</strong>
+              <small id="weeklyNapMeta">--</small>
+            </article>
+          </div>
 
           <section class="heatmap-panel" aria-labelledby="heatmapTitle">
             <div class="heatmap-heading">
@@ -265,7 +302,7 @@
             <div class="heatmap-scroll" aria-label="Monthly sleep calendar">
               <div class="heatmap-grid" id="sleepHeatmap"></div>
             </div>
-            <p class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</p>
+            <div class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</div>
             <div class="heatmap-legend" aria-hidden="true">
               <span><i class="level-0"></i>No data</span>
               <span><i class="level-1"></i>&lt;5h</span>
@@ -330,6 +367,13 @@
               <span>Last 7 nights</span>
             </summary>
             <div class="mini-chart" id="lastSevenList"></div>
+          </details>
+
+          <details class="recent-panel">
+            <summary>
+              <span>Recent reflections</span>
+            </summary>
+            <div class="reflection-list" id="reflectionList"></div>
           </details>
 
           <p class="insight" id="insightText">Add a sleep entry to see insights.</p>

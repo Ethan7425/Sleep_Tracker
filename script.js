@@ -5,8 +5,11 @@ const GOAL_KEY = "sleepGoalHours";
 const THEME_KEY = "sleepTheme";
 const AUTH_KEY = "sleepProfileSession";
 const MORNING_ROUTINE_KEY = "morningRoutineEnabled";
+const PENDING_QUEUE_KEY = "sleepPendingEntries";
 const DEFAULT_GOAL_HOURS = 8;
 const SLEEP_UNLOCK_HOUR = 20;
+const STALE_SLEEP_MINUTES = 11 * 60;
+const STALE_NAP_MINUTES = 150;
 const THEMES = ["classic", "tva", "moonlight", "sunrise", "pastel", "neon"];
 
 // DEBUG AUTO-REFRESH:
@@ -111,10 +114,14 @@ const els = {
   manualNapReviewButton: document.querySelector("#manualNapReviewButton"),
   startedAt: document.querySelector("#startedAt"),
   currentDuration: document.querySelector("#currentDuration"),
+  staleActiveHint: document.querySelector("#staleActiveHint"),
+  staleSaveHint: document.querySelector("#staleSaveHint"),
   resultVerb: document.querySelector("#resultVerb"),
   endedDuration: document.querySelector("#endedDuration"),
+  correctionPanel: document.querySelector("#correctionPanel"),
   startCorrection: document.querySelector("#startCorrection"),
   wakeCorrection: document.querySelector("#wakeCorrection"),
+  wakeAdjustRow: document.querySelector(".wake-adjust-row"),
   noteInput: document.querySelector("#noteInput"),
   tagGrid: document.querySelector("#tagGrid"),
   qualityGrid: document.querySelector("#qualityGrid"),
@@ -168,7 +175,20 @@ const els = {
   heatmapTitle: document.querySelector("#heatmapTitle"),
   wakeRoutineLabel: document.querySelector(".wake-routine-heading span"),
   confirmationTitle: document.querySelector("#confirmationCard strong"),
-  confirmationText: document.querySelector("#confirmationCard span")
+  confirmationText: document.querySelector("#confirmationCard span"),
+  offlineBanner: document.querySelector("#offlineBanner"),
+  offlineBannerText: document.querySelector("#offlineBannerText"),
+  editEntryOverlay: document.querySelector("#editEntryOverlay"),
+  editEntryTitle: document.querySelector("#editEntryTitle"),
+  editEntryCloseButton: document.querySelector("#editEntryCloseButton"),
+  editEntryDate: document.querySelector("#editEntryDate"),
+  editEntryStart: document.querySelector("#editEntryStart"),
+  editEntryWake: document.querySelector("#editEntryWake"),
+  editQualityGrid: document.querySelector("#editQualityGrid"),
+  editEntryNote: document.querySelector("#editEntryNote"),
+  editEntryStatus: document.querySelector("#editEntryStatus"),
+  editEntrySaveButton: document.querySelector("#editEntrySaveButton"),
+  editEntryDeleteButton: document.querySelector("#editEntryDeleteButton")
 };
 
 let pendingSleep = null;
@@ -176,11 +196,16 @@ let activeTimer = null;
 let authSession = null;
 let pendingNightRoutine = null;
 let authMode = "create";
+let entriesById = new Map();
+let editingEntry = null;
+let deleteArmed = false;
+let deleteArmTimer = null;
 
 function init() {
   loadTheme();
   renderQualityButtons();
   renderTagButtons();
+  renderEditQualityButtons();
   bindEvents();
   loadGoal();
   loadMorningRoutineSetting();
@@ -188,6 +213,28 @@ function init() {
   setInterval(tickClock, 1000);
   loadAuthSession();
   startDebugAutoRefresh();
+  registerServiceWorker();
+  window.addEventListener("online", handleConnectivityChange);
+  window.addEventListener("offline", handleConnectivityChange);
+  updateOfflineBanner();
+}
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  if (window.location.protocol === "file:") return;
+
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {
+      // Offline install isn't critical to core functionality; fail quietly.
+    });
+  });
+}
+
+function handleConnectivityChange() {
+  updateOfflineBanner();
+  if (navigator.onLine) {
+    flushPendingEntries();
+  }
 }
 
 function startDebugAutoRefresh() {
@@ -212,11 +259,33 @@ function bindEvents() {
   els.endSleepButton.addEventListener("click", endSleep);
   els.manualReviewButton.addEventListener("click", reviewManualSleep);
   els.manualNapReviewButton.addEventListener("click", reviewManualNap);
+  els.wakeAdjustRow.addEventListener("click", handleWakeAdjustClick);
   els.wakeRoutineList.addEventListener("change", handleWakeRoutineCheck);
   els.goalInput.addEventListener("change", saveGoal);
   els.themeToggle.addEventListener("click", handleThemeClick);
   els.morningRoutineToggle.addEventListener("change", saveMorningRoutineSetting);
   els.sleepHeatmap.addEventListener("click", showHeatmapDetail);
+  els.heatmapDetail.addEventListener("click", handleEditTriggerClick);
+  els.lastSevenList.addEventListener("click", handleEditTriggerClick);
+  els.lastSevenList.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    handleEditTriggerClick(event);
+  });
+  els.editEntryCloseButton.addEventListener("click", closeEditEntry);
+  els.editEntryOverlay.addEventListener("click", (event) => {
+    if (event.target === els.editEntryOverlay) closeEditEntry();
+  });
+  els.editEntrySaveButton.addEventListener("click", saveEditedEntry);
+  els.editEntryDeleteButton.addEventListener("click", handleDeleteEditedEntry);
+}
+
+function handleEditTriggerClick(event) {
+  const trigger = event.target.closest("[data-entry-id]");
+  if (!trigger) return;
+
+  const entry = entriesById.get(trigger.dataset.entryId);
+  if (entry) openEditEntry(entry);
 }
 
 function loadAuthSession() {
@@ -339,6 +408,29 @@ function showApp() {
   els.currentProfileName.textContent = authSession.profile;
   renderState();
   fetchDashboard();
+  handleQuickstart();
+  flushPendingEntries();
+}
+
+// Lets a Home Screen shortcut, iOS Shortcut, or bookmark jump straight into
+// an action instead of opening the app and tapping through it manually.
+// e.g. index.html?quickstart=nap starts a nap with zero extra taps.
+function handleQuickstart() {
+  const params = new URLSearchParams(window.location.search);
+  const quickstart = params.get("quickstart");
+  if (!quickstart) return;
+
+  window.history.replaceState({}, "", window.location.pathname);
+
+  const session = getSession();
+
+  if (quickstart === "nap" && !session) {
+    startNap();
+  } else if (quickstart === "sleep" && !session) {
+    startSleep();
+  } else if (quickstart === "end" && session) {
+    endSleep();
+  }
 }
 
 function setAuthStatus(message, state = "") {
@@ -387,6 +479,158 @@ function renderQualityButtons() {
     if (!button || !pendingSleep) return;
     saveSleepEntry(button.dataset.quality);
   });
+}
+
+function renderEditQualityButtons() {
+  els.editQualityGrid.innerHTML = Object.entries(qualities)
+    .map(([value, quality]) => `
+      <button class="quality-button" type="button" data-quality="${value}">
+        <span>${quality.emoji}</span>
+        ${quality.label}
+      </button>
+    `)
+    .join("");
+
+  els.editQualityGrid.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-quality]");
+    if (!button) return;
+
+    const wasSelected = button.classList.contains("is-selected");
+    els.editQualityGrid.querySelectorAll(".quality-button").forEach((qualityButton) => {
+      qualityButton.classList.remove("is-selected");
+    });
+    if (!wasSelected) button.classList.add("is-selected");
+  });
+}
+
+// Opens the "fix a past entry" sheet for any entry the dashboard can point
+// at (heatmap day detail, last 7 nights) so mistakes and old imported data
+// aren't stuck wrong forever.
+function openEditEntry(entry) {
+  editingEntry = entry;
+  resetDeleteArm();
+
+  els.editEntryTitle.textContent = entry.entryType === "nap" ? "Edit nap" : "Edit sleep";
+  els.editEntryDate.value = entry.date || "";
+  els.editEntryStart.value = normalizeTimeInputValue(entry.sleepStart);
+  els.editEntryWake.value = normalizeTimeInputValue(entry.wakeTime);
+  els.editEntryNote.value = entry.notes || "";
+  els.editEntryStatus.textContent = "";
+
+  els.editQualityGrid.querySelectorAll(".quality-button").forEach((button) => {
+    button.classList.toggle("is-selected", button.dataset.quality === entry.quality);
+  });
+
+  els.editEntryOverlay.classList.remove("hidden");
+}
+
+function closeEditEntry() {
+  els.editEntryOverlay.classList.add("hidden");
+  editingEntry = null;
+  resetDeleteArm();
+}
+
+function normalizeTimeInputValue(value) {
+  const match = String(value || "").match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function getEditSelectedQuality() {
+  return els.editQualityGrid.querySelector(".quality-button.is-selected")?.dataset.quality || "";
+}
+
+async function saveEditedEntry() {
+  if (!editingEntry) return;
+
+  const date = els.editEntryDate.value;
+  const startTime = els.editEntryStart.value;
+  const wakeTime = els.editEntryWake.value;
+
+  if (!date || !startTime || !wakeTime) {
+    els.editEntryStatus.textContent = "Fill in the date, start, and wake time.";
+    return;
+  }
+
+  const start = new Date(`${date}T${startTime}`);
+  let wake = new Date(`${date}T${wakeTime}`);
+  if (wake <= start) wake.setDate(wake.getDate() + 1);
+  const durationMinutes = Math.max(0, Math.round((wake - start) / 60000));
+
+  const payload = {
+    action: "updateSleepEntry",
+    ...getAuthPayload(),
+    entryId: editingEntry.entryId,
+    entryType: editingEntry.entryType,
+    date,
+    sleepStart: startTime,
+    wakeTime,
+    durationMinutes,
+    durationText: formatDuration(durationMinutes),
+    quality: getEditSelectedQuality(),
+    notes: els.editEntryNote.value.trim()
+  };
+
+  els.editEntryStatus.textContent = "Saving...";
+  setEditButtonsDisabled(true);
+
+  try {
+    await sendJsonRequest(payload);
+    closeEditEntry();
+    fetchDashboard();
+  } catch (error) {
+    els.editEntryStatus.textContent = `Couldn't save: ${error.message}`;
+  } finally {
+    setEditButtonsDisabled(false);
+  }
+}
+
+function handleDeleteEditedEntry() {
+  if (!editingEntry) return;
+
+  if (!deleteArmed) {
+    deleteArmed = true;
+    els.editEntryDeleteButton.textContent = "Tap again to confirm delete";
+    deleteArmTimer = window.setTimeout(resetDeleteArm, 3500);
+    return;
+  }
+
+  deleteEditedEntry();
+}
+
+async function deleteEditedEntry() {
+  if (!editingEntry) return;
+
+  const payload = {
+    action: "deleteSleepEntry",
+    ...getAuthPayload(),
+    entryId: editingEntry.entryId
+  };
+
+  els.editEntryStatus.textContent = "Deleting...";
+  setEditButtonsDisabled(true);
+
+  try {
+    await sendJsonRequest(payload);
+    closeEditEntry();
+    fetchDashboard();
+  } catch (error) {
+    els.editEntryStatus.textContent = `Couldn't delete: ${error.message}`;
+    resetDeleteArm();
+  } finally {
+    setEditButtonsDisabled(false);
+  }
+}
+
+function resetDeleteArm() {
+  deleteArmed = false;
+  window.clearTimeout(deleteArmTimer);
+  els.editEntryDeleteButton.textContent = "Delete entry";
+}
+
+function setEditButtonsDisabled(isDisabled) {
+  els.editEntrySaveButton.disabled = isDisabled;
+  els.editEntryDeleteButton.disabled = isDisabled;
 }
 
 function renderTagButtons() {
@@ -530,7 +774,48 @@ function endSleep() {
   els.stateTitle.textContent = pendingSleep.entryType === "nap" ? stateTitle("napComplete") : stateTitle("complete");
   els.resultVerb.textContent = pendingSleep.entryType === "nap" ? "napped" : "slept";
   els.saveStatus.textContent = "";
+  applyStaleSaveState(isStaleSession(pendingSleep.entryType, start, wake));
   showOnly(els.qualityView);
+}
+
+function isStaleSession(entryType, start, end) {
+  const minutes = (end - start) / 60000;
+  const threshold = entryType === "nap" ? STALE_NAP_MINUTES : STALE_SLEEP_MINUTES;
+  return minutes >= threshold;
+}
+
+function applyStaleSaveState(isStale) {
+  els.staleSaveHint.classList.toggle("hidden", !isStale);
+  els.correctionPanel.open = isStale;
+
+  if (isStale) {
+    window.setTimeout(() => {
+      els.wakeCorrection.focus();
+      els.wakeCorrection.select?.();
+    }, 120);
+  }
+}
+
+function handleWakeAdjustClick(event) {
+  const button = event.target.closest(".chip-button");
+  if (!button || !pendingSleep) return;
+
+  if (button.dataset.adjustReset) {
+    els.wakeCorrection.value = toDateTimeLocalValue(new Date());
+    updateEndedDuration();
+    return;
+  }
+
+  const deltaMinutes = Number(button.dataset.adjustMinutes);
+  if (!Number.isFinite(deltaMinutes)) return;
+
+  const start = readDateTimeInput(els.startCorrection.value) || pendingSleep.start;
+  const current = readDateTimeInput(els.wakeCorrection.value) || pendingSleep.wake;
+  const adjusted = new Date(current.getTime() + deltaMinutes * 60000);
+  const floor = new Date(start.getTime() + 60000);
+
+  els.wakeCorrection.value = toDateTimeLocalValue(adjusted < floor ? floor : adjusted);
+  updateEndedDuration();
 }
 
 function reviewManualSleep() {
@@ -551,6 +836,7 @@ function reviewManualSleep() {
   els.stateTitle.textContent = stateTitle("manual");
   els.resultVerb.textContent = "slept";
   els.saveStatus.textContent = "";
+  applyStaleSaveState(false);
   showOnly(els.qualityView);
 }
 
@@ -572,6 +858,7 @@ function reviewManualNap() {
   els.stateTitle.textContent = stateTitle("napComplete");
   els.resultVerb.textContent = "napped";
   els.saveStatus.textContent = "";
+  applyStaleSaveState(false);
   showOnly(els.qualityView);
 }
 
@@ -614,29 +901,116 @@ async function saveSleepEntry(quality) {
 
   try {
     await sendJsonRequest(entry);
-
-    localStorage.removeItem(SESSION_KEY);
-    pendingSleep = null;
-    clearSelectedTags();
-    els.confirmationCard.classList.remove("hidden");
-    els.saveStatus.textContent = "";
-
-    if (savedEntryType !== "nap" && isMorningRoutineEnabled()) {
-      renderWakeRoutine();
-      hideSleepViews();
-      els.stateTitle.textContent = stateTitle("routine");
-    } else {
-      showOnly(els.idleView);
-      els.stateTitle.textContent = stateTitle("ready");
-      renderIdleActions();
-    }
-
-    fetchDashboard();
+    finishSleepEntrySave(savedEntryType);
   } catch (error) {
-    els.saveStatus.textContent = `Saving failed: ${error.message}. Your sleep session is still stored, so you can try again.`;
+    if (isNetworkError(error)) {
+      enqueuePendingEntry(entry);
+      finishSleepEntrySave(savedEntryType);
+    } else {
+      els.saveStatus.textContent = `Saving failed: ${error.message}. Your sleep session is still stored, so you can try again.`;
+    }
   } finally {
     setSaving(false);
   }
+}
+
+function finishSleepEntrySave(savedEntryType) {
+  localStorage.removeItem(SESSION_KEY);
+  pendingSleep = null;
+  clearSelectedTags();
+  els.confirmationCard.classList.remove("hidden");
+  els.saveStatus.textContent = "";
+
+  if (savedEntryType !== "nap" && isMorningRoutineEnabled()) {
+    renderWakeRoutine();
+    hideSleepViews();
+    els.stateTitle.textContent = stateTitle("routine");
+  } else {
+    showOnly(els.idleView);
+    els.stateTitle.textContent = stateTitle("ready");
+    renderIdleActions();
+  }
+
+  fetchDashboard();
+}
+
+function isNetworkError(error) {
+  return !navigator.onLine || error?.name === "TypeError";
+}
+
+function getPendingEntries() {
+  try {
+    const raw = localStorage.getItem(PENDING_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPendingEntries(entries) {
+  if (entries.length) {
+    localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(entries));
+  } else {
+    localStorage.removeItem(PENDING_QUEUE_KEY);
+  }
+  updateOfflineBanner();
+}
+
+function enqueuePendingEntry(entry) {
+  setPendingEntries([...getPendingEntries(), entry]);
+}
+
+let isFlushingQueue = false;
+
+async function flushPendingEntries() {
+  if (isFlushingQueue || !navigator.onLine) return;
+  const pending = getPendingEntries();
+  if (!pending.length) return;
+
+  isFlushingQueue = true;
+  const stillPending = [];
+
+  for (const entry of pending) {
+    try {
+      await sendJsonRequest(entry);
+    } catch (error) {
+      if (isNetworkError(error)) {
+        stillPending.push(entry);
+      }
+      // A non-network failure (e.g. rejected by the server) drops the entry
+      // rather than retrying forever with the same bad payload.
+    }
+  }
+
+  isFlushingQueue = false;
+  setPendingEntries(stillPending);
+
+  if (stillPending.length < pending.length) {
+    fetchDashboard();
+  }
+}
+
+function updateOfflineBanner() {
+  const pendingCount = getPendingEntries().length;
+
+  if (!navigator.onLine) {
+    els.offlineBannerText.textContent = pendingCount
+      ? `You're offline. ${pendingCount} ${pendingCount === 1 ? "entry" : "entries"} will sync when you're back.`
+      : "You're offline. Changes will save once you're back online.";
+    els.offlineBanner.dataset.state = "offline";
+    els.offlineBanner.classList.remove("hidden");
+    return;
+  }
+
+  if (pendingCount) {
+    els.offlineBannerText.textContent = `Syncing ${pendingCount} saved ${pendingCount === 1 ? "entry" : "entries"}...`;
+    els.offlineBanner.dataset.state = "pending";
+    els.offlineBanner.classList.remove("hidden");
+    return;
+  }
+
+  els.offlineBanner.classList.add("hidden");
 }
 
 function renderWakeRoutine() {
@@ -692,23 +1066,13 @@ async function fetchDashboard() {
   }
 
   try {
-    const params = new URLSearchParams({
+    // POST, not GET: keeps the PIN out of the URL (and out of server/proxy
+    // access logs) the same way saving an entry already does.
+    const result = await sendJsonRequest({
       action: "getSleepEntries",
       profile: authSession.profile,
-      pin: authSession.pin,
-      cacheBust: String(Date.now())
+      pin: authSession.pin
     });
-    const response = await fetch(`${SCRIPT_URL}?${params.toString()}`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json"
-      }
-    });
-    const result = await parseJsonResponse(response);
-
-    if (!result.success) {
-      throw new Error(result.message || "Could not load sleep entries.");
-    }
 
     renderDashboard(result.entries || []);
   } catch (error) {
@@ -762,6 +1126,10 @@ function renderDashboard(entries) {
   const todayNaps = napsForDate(sortedNaps, formatDateForSheet(new Date()));
   const entriesByDate = groupEntriesByDate(normalizedEntries);
 
+  entriesById = new Map(
+    normalizedEntries.filter((entry) => entry.entryId).map((entry) => [entry.entryId, entry])
+  );
+
   els.dashboardContent.classList.remove("hidden");
   renderTodayNapSummary(todayNaps);
   renderNapStats(sortedNaps);
@@ -803,7 +1171,7 @@ function renderDashboard(entries) {
   els.lastSevenList.innerHTML = recent.map((entry) => {
     const width = Math.min(100, Math.max(8, Math.round((entry.durationMinutes / goalMinutes) * 100)));
     return `
-      <div class="day-row">
+      <div class="day-row" data-entry-id="${escapeAttribute(entry.entryId)}" role="button" tabindex="0" aria-label="Edit ${escapeAttribute(shortDate(entry.date))} entry">
         <span class="day-name">${shortDate(entry.date)}</span>
         <span class="bar-track"><span class="bar-fill" style="--bar-width:${width}%"></span></span>
         <span class="day-value">${qualityEmoji(entry.quality)}${entry.durationText}</span>
@@ -1058,26 +1426,40 @@ function makeDayDetailHtml(date, entries) {
 
   const sleeps = entries.filter((entry) => entry.entryType !== "nap");
   const naps = entries.filter((entry) => entry.entryType === "nap");
-  const sleepText = sleeps.length
-    ? sleeps.map((entry) => {
-      const quality = entry.quality ? ` · ${qualityDisplay(entry.quality)}` : "";
-      return `${escapeHtml(entry.durationText)} · ${escapeHtml(entry.sleepStart)}-${escapeHtml(entry.wakeTime)}${escapeHtml(quality)}`;
-    }).join("<br>")
-    : "No night sleep";
-  const napText = naps.length
-    ? `${formatDuration(totalDuration(naps))} · ${naps.map((nap) => `${nap.sleepStart}-${nap.wakeTime}`).join(", ")}`
-    : "No naps";
   const reflection = sleeps.find((entry) => entry.reflection);
   const notes = entries.map((entry) => entry.notes).filter(Boolean);
+
+  const sleepRows = sleeps.length
+    ? sleeps.map(makeDetailEntryRowHtml).join("")
+    : "<p>No night sleep</p>";
+  const napRows = naps.length
+    ? naps.map(makeDetailEntryRowHtml).join("")
+    : "<p>No naps</p>";
 
   return `
     <article class="day-detail-card">
       <span>${escapeHtml(longDate(date))}</span>
-      <strong>${sleepText}</strong>
-      <p><b>Naps:</b> ${escapeHtml(napText)}</p>
+      <strong>Sleep</strong>
+      ${sleepRows}
+      <strong>Naps</strong>
+      ${napRows}
       ${reflection ? `<p><b>${escapeHtml(reflection.reflectionPrompt || "Reflection")}</b> ${escapeHtml(reflection.reflection)}</p>` : ""}
       ${notes.length ? `<p><b>Notes:</b> ${escapeHtml(notes.join(" | "))}</p>` : ""}
     </article>
+  `;
+}
+
+function makeDetailEntryRowHtml(entry) {
+  const quality = entry.quality ? ` · ${qualityDisplay(entry.quality)}` : "";
+  const editButton = entry.entryId
+    ? `<button class="edit-entry-button" type="button" data-entry-id="${escapeAttribute(entry.entryId)}">Edit</button>`
+    : "";
+
+  return `
+    <p class="detail-entry-row">
+      <span>${escapeHtml(entry.durationText)} · ${escapeHtml(entry.sleepStart)}-${escapeHtml(entry.wakeTime)}${escapeHtml(quality)}</span>
+      ${editButton}
+    </p>
   `;
 }
 
@@ -1224,6 +1606,7 @@ function updateActiveDuration() {
   const start = new Date(session.startTime);
   const minutes = Math.max(0, Math.round((new Date() - start) / 60000));
   els.currentDuration.textContent = formatDuration(minutes);
+  els.staleActiveHint.classList.toggle("hidden", !isStaleSession(session.entryType || "sleep", start, new Date()));
 }
 
 function getSession() {
@@ -1374,6 +1757,7 @@ function normalizeEntry(entry) {
   if (!Number.isFinite(durationMinutes)) return null;
 
   return {
+    entryId: entry.entryId || entry["Entry ID"] || "",
     date: entry.date || entry.Date || "",
     entryType: (entry.entryType || entry["Entry Type"] || "sleep").toLowerCase(),
     sleepStart: entry.sleepStart || entry["Sleep Start"] || "--",

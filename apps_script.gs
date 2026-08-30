@@ -22,7 +22,8 @@ const SLEEP_HEADERS = [
   "Created At",
   "Reflection Prompt",
   "Reflection",
-  "Entry Type"
+  "Entry Type",
+  "Entry ID"
 ];
 
 function doPost(e) {
@@ -53,13 +54,26 @@ function doPost(e) {
         body.createdAt || new Date().toISOString(),
         body.reflectionPrompt || "",
         body.reflection || "",
-        normalizeEntryType_(body.entryType)
+        normalizeEntryType_(body.entryType),
+        Utilities.getUuid()
       ]);
 
       return jsonResponse_({
         success: true,
         message: "Sleep entry saved"
       });
+    }
+
+    if (action === "getSleepEntries") {
+      return getSleepEntries_(body.profile, body.pin);
+    }
+
+    if (action === "updateSleepEntry") {
+      return updateSleepEntry_(body);
+    }
+
+    if (action === "deleteSleepEntry") {
+      return deleteSleepEntry_(body);
     }
 
     throw new Error("Unknown action.");
@@ -71,18 +85,34 @@ function doPost(e) {
   }
 }
 
+// getSleepEntries is POST-only (see doPost above): a GET would put the PIN
+// in the URL, which lands in browser history and server access logs.
 function doGet(e) {
+  return jsonResponse_({
+    success: false,
+    message: "Unknown action.",
+    entries: []
+  });
+}
+
+function getSleepEntries_(profileValue, pinValue) {
   try {
-    const action = e.parameter.action;
-
-    if (action !== "getSleepEntries") {
-      throw new Error("Unknown action.");
-    }
-
-    const user = requireUser_(e.parameter.profile, e.parameter.pin);
+    const user = requireUser_(profileValue, pinValue);
     const sheet = getSleepSheet_(user.sheetName);
     const values = sheet.getDataRange().getValues();
     const rows = values.slice(1);
+
+    // Older rows (including anything imported before Entry ID existed)
+    // won't have an ID yet. Assign one lazily on first read so every
+    // entry becomes editable without a manual migration step.
+    rows.forEach(function(row, index) {
+      const hasContent = row[0] || row[1] || row[2];
+      if (hasContent && !row[11]) {
+        const id = Utilities.getUuid();
+        row[11] = id;
+        sheet.getRange(index + 2, 12).setValue(id);
+      }
+    });
 
     const entries = rows
       .filter(function(row) {
@@ -90,6 +120,7 @@ function doGet(e) {
       })
       .map(function(row) {
         return {
+          entryId: row[11] || "",
           date: formatSheetDate_(row[0]),
           sleepStart: formatSheetTime_(row[1]),
           wakeTime: formatSheetTime_(row[2]),
@@ -117,6 +148,72 @@ function doGet(e) {
       entries: []
     });
   }
+}
+
+function updateSleepEntry_(body) {
+  const user = requireUser_(body.profile, body.pin);
+  const sheet = getSleepSheet_(user.sheetName);
+  const rowNumber = findEntryRowNumber_(sheet, body.entryId);
+
+  if (!rowNumber) {
+    throw new Error("Entry not found. Refresh your dashboard and try again.");
+  }
+
+  const existing = sheet.getRange(rowNumber, 1, 1, SLEEP_HEADERS.length).getValues()[0];
+
+  const updated = [
+    body.date || existing[0],
+    body.sleepStart || existing[1],
+    body.wakeTime || existing[2],
+    body.durationMinutes !== undefined && body.durationMinutes !== ""
+      ? Number(body.durationMinutes) || 0
+      : existing[3],
+    body.durationText || existing[4],
+    body.quality !== undefined ? body.quality : existing[5],
+    body.notes !== undefined ? body.notes : existing[6],
+    existing[7],
+    existing[8],
+    existing[9],
+    body.entryType ? normalizeEntryType_(body.entryType) : existing[10],
+    existing[11]
+  ];
+
+  sheet.getRange(rowNumber, 1, 1, updated.length).setValues([updated]);
+
+  return jsonResponse_({
+    success: true,
+    message: "Sleep entry updated"
+  });
+}
+
+function deleteSleepEntry_(body) {
+  const user = requireUser_(body.profile, body.pin);
+  const sheet = getSleepSheet_(user.sheetName);
+  const rowNumber = findEntryRowNumber_(sheet, body.entryId);
+
+  if (!rowNumber) {
+    throw new Error("Entry not found. Refresh your dashboard and try again.");
+  }
+
+  sheet.deleteRow(rowNumber);
+
+  return jsonResponse_({
+    success: true,
+    message: "Sleep entry deleted"
+  });
+}
+
+function findEntryRowNumber_(sheet, entryId) {
+  const id = String(entryId || "").trim();
+  if (!id) return null;
+
+  const values = sheet.getDataRange().getValues();
+  for (let index = 1; index < values.length; index += 1) {
+    if (String(values[index][11] || "") === id) {
+      return index + 1;
+    }
+  }
+  return null;
 }
 
 function createProfile_(body) {

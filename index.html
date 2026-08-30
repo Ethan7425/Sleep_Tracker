@@ -3,12 +3,27 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#111827">
+    <meta name="theme-color" content="#070a12">
+    <meta name="description" content="Track sleep, naps, and wind-down routines with one tap.">
     <title>Sleep Tracker</title>
+
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+    <link rel="icon" href="icons/favicon-16.png" sizes="16x16" type="image/png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Sleep">
+
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <main class="app-shell">
+      <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
+        <span id="offlineBannerText">You're offline. Changes will save once you're back online.</span>
+      </div>
+
       <section class="auth-card" id="authGate">
         <p class="eyebrow">Sleep Tracker</p>
         <h1 id="authTitle">First login?</h1>
@@ -140,6 +155,7 @@
               <strong id="currentDuration">0h 00m</strong>
             </div>
           </div>
+          <p class="stale-hint hidden" id="staleActiveHint">Still going? If you already woke up, you can set the real time when you end it.</p>
           <button class="primary-button end-button" id="endSleepButton" type="button">
             End sleep
           </button>
@@ -147,8 +163,9 @@
 
         <div id="qualityView" class="state-panel hidden">
           <p class="result-line">You <span id="resultVerb">slept</span> <strong id="endedDuration">--</strong></p>
+          <p class="stale-hint hidden" id="staleSaveHint">This looks like a long session — check the wake time below is when you actually woke up.</p>
 
-          <details class="correction-panel">
+          <details class="correction-panel" id="correctionPanel">
             <summary>Adjust times or add a note</summary>
             <label>
               Sleep start
@@ -158,6 +175,14 @@
               Wake time
               <input id="wakeCorrection" type="datetime-local">
             </label>
+            <div class="wake-adjust-row" aria-label="Quick wake time adjustments">
+              <button type="button" class="chip-button" data-adjust-minutes="-15">-15m</button>
+              <button type="button" class="chip-button" data-adjust-minutes="-30">-30m</button>
+              <button type="button" class="chip-button" data-adjust-minutes="-60">-1h</button>
+              <button type="button" class="chip-button" data-adjust-minutes="-120">-2h</button>
+              <button type="button" class="chip-button" data-adjust-minutes="-240">-4h</button>
+              <button type="button" class="chip-button" data-adjust-reset="true">Now</button>
+            </div>
             <label>
               Note
               <input id="noteInput" type="text" maxlength="80" placeholder="late coffee, workout, woke once">
@@ -380,6 +405,47 @@
         </div>
       </section>
     </main>
+
+    <div id="editEntryOverlay" class="edit-overlay hidden">
+      <div class="edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editEntryTitle">
+        <div class="edit-sheet-top">
+          <h2 id="editEntryTitle">Edit entry</h2>
+          <button class="icon-button" id="editEntryCloseButton" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <label>
+          Date
+          <input id="editEntryDate" type="date">
+        </label>
+        <div class="edit-time-row">
+          <label>
+            Start
+            <input id="editEntryStart" type="time">
+          </label>
+          <label>
+            Wake
+            <input id="editEntryWake" type="time">
+          </label>
+        </div>
+
+        <div class="tag-panel" aria-label="Quality">
+          <span>Quality</span>
+          <div class="quality-grid" id="editQualityGrid"></div>
+        </div>
+
+        <label>
+          Note
+          <input id="editEntryNote" type="text" maxlength="120" placeholder="late coffee, workout, woke once">
+        </label>
+
+        <p class="status-text" id="editEntryStatus"></p>
+
+        <div class="edit-sheet-actions">
+          <button class="primary-button" id="editEntrySaveButton" type="button">Save changes</button>
+          <button class="secondary-button subtle-button" id="editEntryDeleteButton" type="button">Delete entry</button>
+        </div>
+      </div>
+    </div>
 
     <script src="script.js"></script>
   </body>

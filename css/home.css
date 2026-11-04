@@ -1,0 +1,523 @@
+/* Boot, login, header, and the home card's views. */
+
+.boot {
+  display: grid;
+  justify-items: center;
+  place-items: center;
+  min-height: 60vh;
+  align-content: center;
+  gap: 16px;
+}
+
+.auth-card {
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+  margin: 8vh auto 0;
+  padding: 28px 22px;
+}
+
+.auth-card form {
+  margin-top: 10px;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 4px 16px;
+}
+
+.clock {
+  font-family: var(--font-numeric);
+  font-size: 2.2rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin-top: 4px;
+}
+
+.hero {
+  padding: 20px;
+}
+
+.view {
+  display: grid;
+  gap: 16px;
+  animation: view-in 260ms ease;
+}
+
+.view-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.back-link {
+  width: auto;
+  padding: 0;
+  min-height: 32px;
+}
+
+.view-title {
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+
+/* Idle */
+
+.last-night {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-height: 118px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+    var(--surface);
+}
+
+.last-night-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.last-night-value {
+  font-family: var(--font-numeric);
+  font-size: 2.3rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.last-night-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.last-night-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.last-night-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: -6px;
+}
+
+.edit-link,
+.log-missing {
+  width: auto;
+  min-height: 32px;
+  padding: 0;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+/* Sleep score ring */
+
+.score {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.score svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.score circle {
+  fill: none;
+  stroke-width: 6;
+}
+
+.score-track {
+  stroke: var(--surface-strong);
+}
+
+.score-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 600ms ease;
+}
+
+.score-value {
+  margin-top: -6px;
+  font-family: var(--font-numeric);
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.score-label {
+  position: absolute;
+  bottom: 17px;
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.score-breakdown {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.score-part {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 0.86rem;
+}
+
+.score-part small {
+  grid-column: 1 / -1;
+  color: var(--soft);
+}
+
+.score-bar,
+.meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  overflow: hidden;
+}
+
+.score-bar span,
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+}
+
+.forecast {
+  display: grid;
+  gap: 3px;
+  padding: 0 4px;
+  font-size: 1.05rem;
+}
+
+.forecast strong {
+  font-family: var(--font-numeric);
+  color: var(--accent-text);
+}
+
+.cycle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cycle {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--font-numeric);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cycle.is-best {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-text);
+}
+
+/* Cards under the main action */
+
+.insight-card {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 18px;
+}
+
+.insight-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.insight-value {
+  font-family: var(--font-numeric);
+  font-size: 1.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.insight-value small {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.insight-card strong {
+  color: var(--text);
+}
+
+.recap-card {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+
+.recap-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recap-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.recap-list li span {
+  color: var(--muted);
+}
+
+.recap-list li strong {
+  text-align: right;
+}
+
+/* Night routine: mood + journal */
+
+.field-label {
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.field-label .muted {
+  color: var(--soft);
+  font-weight: 600;
+}
+
+.mood-block {
+  display: grid;
+  gap: 8px;
+}
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.mood-chip {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 6px 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.mood-chip span {
+  font-size: 1.3rem;
+}
+
+.mood-chip[aria-checked="true"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--text);
+}
+
+.chronotype-label {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.highlight {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid color-mix(in srgb, var(--seal) 70%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.highlight figcaption {
+  color: var(--soft);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.highlight blockquote {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  line-height: 1.5;
+}
+
+.delta-good {
+  color: var(--good);
+}
+
+.delta-warn {
+  color: var(--warn);
+}
+
+/* Night routine journal */
+
+.reflection-block {
+  display: grid;
+  gap: 8px;
+}
+
+.prompt-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prompt {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  line-height: 1.45;
+}
+
+.reflection-block textarea {
+  min-height: 140px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.word-count {
+  justify-self: end;
+  color: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.word-count.is-done {
+  color: var(--good);
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: -4px;
+}
+
+.pulse {
+  animation: pulse 3.8s ease-in-out infinite;
+}
+
+/* Active */
+
+.orb {
+  width: 156px;
+  height: 156px;
+  margin: 8px auto 4px;
+  border-radius: 50%;
+  background: var(--orb);
+  -webkit-mask: var(--orb-mask, none);
+  mask: var(--orb-mask, none);
+  filter: drop-shadow(0 0 30px color-mix(in srgb, var(--accent) 35%, transparent));
+  animation: breathe 5s ease-in-out infinite;
+}
+
+#activeView[data-type="nap"] .orb {
+  width: 120px;
+  height: 120px;
+}
+
+.elapsed {
+  font-family: var(--font-numeric);
+  font-size: 3rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+
+#activeView .eyebrow,
+#activeView .muted {
+  margin-top: -8px;
+}
+
+/* Review */
+
+.result-line {
+  font-size: 1.35rem;
+  color: var(--muted);
+}
+
+.result-line strong {
+  font-family: var(--font-numeric);
+  color: var(--text);
+}
+
+.question {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+/* Morning */
+
+.routine-status {
+  color: var(--accent-text);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+#morningView.is-complete .task-list {
+  animation: routine-done 700ms ease;
+}
+
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 14px 30px color-mix(in srgb, var(--accent) 22%, transparent); }
+  50% { box-shadow: 0 14px 44px color-mix(in srgb, var(--accent) 48%, transparent); }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(0.96); opacity: 0.85; }
+  50% { transform: scale(1.03); opacity: 1; }
+}
+
+@keyframes routine-done {
+  50% { transform: scale(1.02); }
+}

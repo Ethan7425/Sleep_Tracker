@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="yoru">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#070a12">
-    <meta name="description" content="Track sleep, naps, and wind-down routines with one tap.">
-    <title>Sleep Tracker</title>
+    <meta name="theme-color" content="#0b1020">
+    <meta name="description" content="Nemuri: a quiet sleep and night-journal companion.">
+    <title>Nemuri</title>
 
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -14,439 +14,482 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Sleep">
+    <meta name="apple-mobile-web-app-title" content="Nemuri">
 
-    <link rel="stylesheet" href="style.css">
+    <!-- Apply the saved theme before first paint so there's no flash. -->
+    <script>
+      try {
+        var t = localStorage.getItem("sleepTheme");
+        var legacy = { pastel: "sakura", retro: "tva" };
+        t = legacy[t] || t;
+        if (t === "auto") t = matchMedia("(prefers-color-scheme: light)").matches ? "asa" : "yoru";
+        if (["yoru", "asa", "sakura", "tva"].indexOf(t) !== -1) document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/components.css">
+    <link rel="stylesheet" href="css/home.css">
+    <link rel="stylesheet" href="css/dashboard.css">
+    <link rel="stylesheet" href="css/journal.css">
   </head>
   <body>
-    <main class="app-shell">
-      <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
-        <span id="offlineBannerText">You're offline. Changes will save once you're back online.</span>
-      </div>
-
-      <section class="auth-card" id="authGate">
-        <p class="eyebrow">Sleep Tracker</p>
-        <h1 id="authTitle">First login?</h1>
-        <p class="muted" id="authDescription">Create a private sleep profile. Next time, you can log in with the same name and PIN.</p>
-
-        <div class="auth-grid">
-          <article class="auth-panel">
-            <h2 id="authPanelTitle">Create your profile</h2>
-            <label>
-              Profile name
-              <input id="authProfileInput" type="text" autocomplete="username" placeholder="Ethan">
-            </label>
-            <label>
-              PIN
-              <input id="authPinInput" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Choose a PIN">
-            </label>
-            <button class="primary-button" id="authSubmitButton" type="button">Create profile</button>
-            <button class="text-button" id="authModeButton" type="button">
-              Already have an account? Log in
-            </button>
-          </article>
-        </div>
-
-        <p class="auth-banner hidden" id="authStatus"></p>
-      </section>
-
-      <section class="hero-card app-content hidden" aria-live="polite">
-        <div class="top-row">
-          <div class="hero-title-block">
-            <p class="eyebrow">Tonight</p>
-            <h1 id="stateTitle">Ready to sleep?</h1>
-          </div>
-          <div class="top-actions">
-            <div class="time-pill" id="currentTime">--:--</div>
-            <div class="tva-clock-meta" aria-hidden="true">
-              <span>TIMELINE STABLE</span>
-              <span>VARIANCE LOW</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="idleView" class="state-panel">
-          <div id="sleepWindowPanel">
-            <p class="muted">If you sleep now and wake at 08:00:</p>
-            <div class="prediction-grid" id="predictionGrid"></div>
-            <button class="primary-button pulse-ready" id="startSleepButton" type="button">
-              Start sleep
-            </button>
-          </div>
-          <div class="nap-panel" id="napPanel">
-            <span>Day mode</span>
-            <strong>Need a quick reset?</strong>
-            <p>Start a nap without the night routine. Night sleep unlocks again at 20:00.</p>
-            <button class="secondary-button" id="startNapButton" type="button">
-              Start nap
-            </button>
-            <details class="manual-nap-panel">
-              <summary>Add nap manually</summary>
-              <label>
-                Nap start
-                <input id="manualNapStart" type="time">
-              </label>
-              <label>
-                Wake time
-                <input id="manualNapWake" type="time">
-              </label>
-              <button class="secondary-button" id="manualNapReviewButton" type="button">
-                Continue
-              </button>
-            </details>
-          </div>
-          <details class="manual-panel">
-            <summary>Add sleep manually</summary>
-            <label>
-              Sleep start
-              <input id="manualStart" type="datetime-local">
-            </label>
-            <label>
-              Wake time
-              <input id="manualWake" type="datetime-local">
-            </label>
-            <button class="secondary-button" id="manualReviewButton" type="button">
-              Continue
-            </button>
-          </details>
-        </div>
-
-        <div id="nightRoutineView" class="state-panel hidden">
-          <div class="night-routine-card">
-            <div class="wake-routine-heading">
-              <span>Night reset</span>
-              <strong>Finish these, then tracking starts.</strong>
-            </div>
-            <label class="reflection-field">
-              <span id="reflectionPrompt">One small win from today:</span>
-              <textarea id="reflectionInput" rows="3" maxlength="220" placeholder="Write one sentence."></textarea>
-            </label>
-            <div class="wake-routine-list">
-              <label class="wake-task">
-                <input id="nightStretchCheck" type="checkbox">
-                <span id="nightStretchText">Do one calming stretch.</span>
-              </label>
-              <label class="wake-task">
-                <input id="phoneAwayCheck" type="checkbox">
-                <span>Phone off and away from bed.</span>
-              </label>
-            </div>
-            <button class="primary-button" id="completeNightRoutineButton" type="button">
-              Start tracking
-            </button>
-            <p class="status-text" id="nightRoutineStatus"></p>
-          </div>
-        </div>
-
-        <div id="activeView" class="state-panel hidden">
-          <div class="sleep-orb" aria-hidden="true">
-            <span class="timeline-branch branch-a"></span>
-            <span class="timeline-branch branch-b"></span>
-            <span class="timeline-branch branch-c"></span>
-            <span class="timeline-branch branch-d"></span>
-          </div>
-          <div class="session-stats">
-            <div>
-              <span class="stat-label">Started</span>
-              <strong id="startedAt">--:--</strong>
-            </div>
-            <div>
-              <span class="stat-label">So far</span>
-              <strong id="currentDuration">0h 00m</strong>
-            </div>
-          </div>
-          <p class="stale-hint hidden" id="staleActiveHint">Still going? If you already woke up, you can set the real time when you end it.</p>
-          <button class="primary-button end-button" id="endSleepButton" type="button">
-            End sleep
-          </button>
-        </div>
-
-        <div id="qualityView" class="state-panel hidden">
-          <p class="result-line">You <span id="resultVerb">slept</span> <strong id="endedDuration">--</strong></p>
-          <p class="stale-hint hidden" id="staleSaveHint">This looks like a long session — check the wake time below is when you actually woke up.</p>
-
-          <details class="correction-panel" id="correctionPanel">
-            <summary>Adjust times or add a note</summary>
-            <label>
-              Sleep start
-              <input id="startCorrection" type="datetime-local">
-            </label>
-            <label>
-              Wake time
-              <input id="wakeCorrection" type="datetime-local">
-            </label>
-            <div class="wake-adjust-row" aria-label="Quick wake time adjustments">
-              <button type="button" class="chip-button" data-adjust-minutes="-15">-15m</button>
-              <button type="button" class="chip-button" data-adjust-minutes="-30">-30m</button>
-              <button type="button" class="chip-button" data-adjust-minutes="-60">-1h</button>
-              <button type="button" class="chip-button" data-adjust-minutes="-120">-2h</button>
-              <button type="button" class="chip-button" data-adjust-minutes="-240">-4h</button>
-              <button type="button" class="chip-button" data-adjust-reset="true">Now</button>
-            </div>
-            <label>
-              Note
-              <input id="noteInput" type="text" maxlength="80" placeholder="late coffee, workout, woke once">
-            </label>
-            <div class="tag-panel" aria-label="Sleep tags">
-              <span>Tags</span>
-              <div class="tag-grid" id="tagGrid"></div>
-            </div>
-          </details>
-
-          <p class="question">How was your sleep?</p>
-          <div class="quality-grid" id="qualityGrid"></div>
-          <p class="status-text" id="saveStatus"></p>
-        </div>
-
-        <div id="confirmationCard" class="confirmation-card hidden">
-          <strong>Saved to your sleep log</strong>
-          <span>Your dashboard has been updated.</span>
-        </div>
-
-        <div id="wakeRoutineCard" class="wake-routine-card hidden">
-          <div class="wake-routine-heading">
-            <span>Morning reset</span>
-            <strong>No screen until breakfast and skincare.</strong>
-          </div>
-          <div class="wake-routine-list" id="wakeRoutineList"></div>
-          <p class="wake-routine-status" id="wakeRoutineStatus">Tick each one, then leave the phone here.</p>
-        </div>
-      </section>
-
-      <nav class="app-nav app-content hidden" aria-label="App navigation">
-        <button class="nav-button" id="settingsButton" type="button">
-          <span aria-hidden="true">⚙</span>
-          Settings
-        </button>
-      </nav>
-
-      <section class="settings-card settings-page app-content hidden" id="settingsPage" aria-label="Settings">
-        <div class="settings-page-top">
-          <div>
-            <p class="eyebrow">Settings</p>
-            <h2>Preferences</h2>
-          </div>
-          <button class="back-button" id="closeSettingsButton" type="button">Back</button>
-        </div>
-        <div class="settings-grid">
-          <section class="setting-item">
-            <span class="setting-label">Profile</span>
-            <strong class="profile-name" id="currentProfileName">--</strong>
-            <button class="secondary-button subtle-button" id="logoutButton" type="button">Log out</button>
-          </section>
-          <section class="setting-item">
-            <label class="setting-label" for="goalInput">Sleep goal</label>
-            <div class="goal-control">
-              <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
-              <span>hours</span>
-            </div>
-          </section>
-          <section class="setting-item">
-            <span class="setting-label">Theme</span>
-            <div class="theme-toggle" id="themeToggle" role="group" aria-label="Theme">
-              <button type="button" data-theme="classic">Classic</button>
-              <button type="button" data-theme="tva">TVA</button>
-              <button type="button" data-theme="moonlight">Moonlight</button>
-              <button type="button" data-theme="sunrise">Sunrise</button>
-              <button type="button" data-theme="pastel">Pastel</button>
-              <button type="button" data-theme="neon">Neon</button>
-            </div>
-          </section>
-          <section class="setting-item">
-            <span class="setting-label">Morning routine</span>
-            <label class="switch-row">
-              <span>
-                <strong>Show after tracking</strong>
-                <small>Water, window, and two quick exercises.</small>
-              </span>
-              <input id="morningRoutineToggle" type="checkbox">
-            </label>
-          </section>
-        </div>
-      </section>
-
-      <section class="dashboard-card app-content hidden">
-        <div class="section-heading">
-          <p class="eyebrow">Dashboard</p>
-          <h2>Recent sleep</h2>
-        </div>
-
-        <div id="dashboardLoading" class="muted">Loading sleep entries...</div>
-        <div id="dashboardError" class="warning hidden"></div>
-
-        <div id="dashboardContent" class="hidden">
-          <div class="summary-grid">
-            <article class="metric-card">
-              <span>Last sleep</span>
-              <strong id="lastDuration">--</strong>
-              <small id="lastMeta">--</small>
-            </article>
-            <article class="metric-card">
-              <span>7-day average</span>
-              <strong id="averageDuration">--</strong>
-              <small id="averageMeta">--</small>
-            </article>
-            <article class="metric-card">
-              <span>Naps today</span>
-              <strong id="todayNapDuration">--</strong>
-              <small id="todayNapMeta">--</small>
-            </article>
-          </div>
-
-          <article class="goal-card">
-            <span>Compared with goal</span>
-            <strong id="goalComparison">--</strong>
-          </article>
-
-          <div class="mini-stats-grid">
-            <article>
-              <span>Sleep streak</span>
-              <strong id="sleepStreak">--</strong>
-              <small id="sleepStreakMeta">--</small>
-            </article>
-            <article>
-              <span>Reflections</span>
-              <strong id="reflectionStreak">--</strong>
-              <small id="reflectionStreakMeta">--</small>
-            </article>
-            <article>
-              <span>Naps this week</span>
-              <strong id="weeklyNapTotal">--</strong>
-              <small id="weeklyNapMeta">--</small>
-            </article>
-          </div>
-
-          <section class="heatmap-panel" aria-labelledby="heatmapTitle">
-            <div class="heatmap-heading">
-              <div>
-                <span class="mini-label">Calendar</span>
-                <h3 id="heatmapTitle">Sleep months</h3>
-              </div>
-              <span id="heatmapRange" class="heatmap-range">Monthly</span>
-            </div>
-            <div class="heatmap-scroll" aria-label="Monthly sleep calendar">
-              <div class="heatmap-grid" id="sleepHeatmap"></div>
-            </div>
-            <div class="heatmap-detail" id="heatmapDetail">Tap a day to see the date.</div>
-            <div class="heatmap-legend" aria-hidden="true">
-              <span><i class="level-0"></i>No data</span>
-              <span><i class="level-1"></i>&lt;5h</span>
-              <span><i class="level-2"></i>5-7h</span>
-              <span><i class="level-3"></i>7-goal</span>
-              <span><i class="level-4"></i>Goal</span>
-            </div>
-          </section>
-
-          <details class="week-panel">
-            <summary>
-              <span class="summary-title">
-                <p class="eyebrow">This week</p>
-                <h2 id="weekTitle">Consistency</h2>
-              </span>
-              <span id="weekLoggedCount">--</span>
-            </summary>
-            <div class="week-grid">
-              <article>
-                <span>Typical bedtime</span>
-                <strong id="typicalBedtime">--</strong>
-                <small id="bedtimeRange">--</small>
-              </article>
-              <article>
-                <span>Typical wake</span>
-                <strong id="typicalWake">--</strong>
-                <small id="wakeRange">--</small>
-              </article>
-              <article>
-                <span>Sleep debt</span>
-                <strong id="sleepDebt">--</strong>
-                <small id="goalHitCount">--</small>
-              </article>
-            </div>
-
-            <div class="trend-grid">
-              <article class="regularity-card">
-                <span>Regularity</span>
-                <strong id="regularityScore">--</strong>
-                <small id="regularityMeta">--</small>
-              </article>
-              <article>
-                <span>Sleep trend</span>
-                <strong id="sleepTrend">--</strong>
-                <small>vs previous 7</small>
-              </article>
-              <article>
-                <span>Bedtime trend</span>
-                <strong id="bedtimeTrend">--</strong>
-                <small>vs previous 7</small>
-              </article>
-              <article>
-                <span>Wake trend</span>
-                <strong id="wakeTrend">--</strong>
-                <small>vs previous 7</small>
-              </article>
-            </div>
-          </details>
-
-          <details class="recent-panel">
-            <summary>
-              <span>Last 7 nights</span>
-            </summary>
-            <div class="mini-chart" id="lastSevenList"></div>
-          </details>
-
-          <details class="recent-panel">
-            <summary>
-              <span>Recent reflections</span>
-            </summary>
-            <div class="reflection-list" id="reflectionList"></div>
-          </details>
-
-          <p class="insight" id="insightText">Add a sleep entry to see insights.</p>
-        </div>
-      </section>
-    </main>
-
-    <div id="editEntryOverlay" class="edit-overlay hidden">
-      <div class="edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editEntryTitle">
-        <div class="edit-sheet-top">
-          <h2 id="editEntryTitle">Edit entry</h2>
-          <button class="icon-button" id="editEntryCloseButton" type="button" aria-label="Close">✕</button>
-        </div>
-
-        <label>
-          Date
-          <input id="editEntryDate" type="date">
-        </label>
-        <div class="edit-time-row">
-          <label>
-            Start
-            <input id="editEntryStart" type="time">
-          </label>
-          <label>
-            Wake
-            <input id="editEntryWake" type="time">
-          </label>
-        </div>
-
-        <div class="tag-panel" aria-label="Quality">
-          <span>Quality</span>
-          <div class="quality-grid" id="editQualityGrid"></div>
-        </div>
-
-        <label>
-          Note
-          <input id="editEntryNote" type="text" maxlength="120" placeholder="late coffee, workout, woke once">
-        </label>
-
-        <p class="status-text" id="editEntryStatus"></p>
-
-        <div class="edit-sheet-actions">
-          <button class="primary-button" id="editEntrySaveButton" type="button">Save changes</button>
-          <button class="secondary-button subtle-button" id="editEntryDeleteButton" type="button">Delete entry</button>
-        </div>
-      </div>
+    <div id="syncBanner" class="sync-banner hidden" role="status" aria-live="polite">
+      <span id="syncBannerText"></span>
+      <span class="sync-banner-actions hidden" id="syncBannerActions">
+        <button class="chip" id="syncRetryButton" type="button">Retry</button>
+        <button class="chip" id="syncDiscardButton" type="button">Discard</button>
+      </span>
     </div>
 
-    <script src="script.js"></script>
+    <div class="pull-indicator" id="pullIndicator" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </div>
+
+    <main class="app-shell">
+      <!-- Boot: shown until we know whether there's a session. -->
+      <section id="bootView" class="boot">
+        <span class="seal seal-lg" aria-hidden="true">眠</span>
+        <span class="spinner" aria-hidden="true"></span>
+        <p class="muted small center hidden" id="bootHelp"></p>
+      </section>
+
+      <!-- Login -->
+      <section id="authView" class="card auth-card hidden">
+        <div class="brand">
+          <span class="seal" aria-hidden="true">眠</span>
+          <span>
+            <strong class="brand-name">Nemuri</strong>
+            <span class="brand-sub">眠り · sleep</span>
+          </span>
+        </div>
+        <h1 id="authTitle">Welcome back</h1>
+        <p class="muted" id="authDescription">Log in with your profile name and PIN.</p>
+
+        <form id="authForm" class="stack" novalidate>
+          <label class="field">
+            <span>Profile name</span>
+            <input id="authProfileInput" type="text" autocomplete="username" autocapitalize="words" placeholder="Your name" required>
+          </label>
+          <label class="field">
+            <span>PIN</span>
+            <input id="authPinInput" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN" required>
+          </label>
+          <p class="inline-message hidden" id="authStatus" role="alert"></p>
+          <button class="button button-primary" id="authSubmitButton" type="submit">Log in</button>
+          <button class="button button-text" id="authModeButton" type="button">New here? Create a profile</button>
+        </form>
+      </section>
+
+      <!-- App -->
+      <div id="appView" class="hidden">
+        <header class="app-header">
+          <div>
+            <p class="eyebrow" id="greeting">Tonight</p>
+            <p class="clock" id="clock">--:--</p>
+          </div>
+          <button class="icon-button" id="settingsButton" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+          </button>
+        </header>
+
+        <!-- ===== Today ===== -->
+        <section class="tab-panel" data-panel="today" aria-label="Today">
+          <p class="inline-message hidden" id="todayError" role="alert"></p>
+          <section class="card hero" aria-live="polite">
+            <!-- Idle -->
+            <div id="idleView" class="view">
+              <article class="last-night" id="lastNightCard"></article>
+              <div class="forecast" id="forecast"></div>
+              <button class="button button-primary button-xl" id="primaryActionButton" type="button"></button>
+              <div class="action-row">
+                <button class="button button-secondary" id="secondaryActionButton" type="button"></button>
+                <button class="button button-secondary" id="logPastButton" type="button">+ Log past</button>
+              </div>
+            </div>
+
+            <!-- Night routine -->
+            <div id="nightRoutineView" class="view hidden">
+              <div class="view-top">
+                <button class="button-text back-link" id="nightRoutineBackButton" type="button">‹ Back</button>
+                <span class="eyebrow">Yoru · Night reset</span>
+              </div>
+              <h2 class="view-title">Finish these, then tracking starts.</h2>
+
+              <div class="mood-block" id="moodBlock">
+                <p class="field-label">How are you feeling tonight? <span class="muted">Optional</span></p>
+                <div class="mood-grid" id="moodGrid" role="radiogroup" aria-label="Mood"></div>
+              </div>
+
+              <div class="reflection-block" id="reflectionBlock">
+                <div class="prompt-row">
+                  <p class="prompt" id="reflectionPrompt"></p>
+                  <button class="icon-button icon-button-sm" id="newPromptButton" type="button" aria-label="Different question" title="Different question">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+                  </button>
+                </div>
+                <label class="field">
+                  <span class="visually-hidden">Your answer</span>
+                  <textarea id="reflectionInput" rows="5" maxlength="2000" placeholder="Take a minute. Write it out."></textarea>
+                </label>
+                <p class="word-count" id="wordCount"></p>
+              </div>
+
+              <div class="task-list" id="nightTaskList"></div>
+              <p class="inline-message hidden" id="nightRoutineStatus" role="alert"></p>
+              <button class="button button-primary button-xl" id="completeNightRoutineButton" type="button">Start tracking</button>
+            </div>
+
+            <!-- Active session -->
+            <div id="activeView" class="view hidden">
+              <div class="orb" aria-hidden="true"></div>
+              <p class="eyebrow center" id="activeLabel">Sleeping</p>
+              <p class="elapsed" id="activeElapsed">0h 00m</p>
+              <p class="muted center" id="activeStarted">Started --:--</p>
+              <p class="hint hidden" id="staleActiveHint">Still going? If you already woke up, you can fix the time on the next screen.</p>
+              <button class="button button-primary button-xl" id="endSessionButton" type="button">End sleep</button>
+              <button class="button button-text" id="discardSessionButton" type="button">Discard this session</button>
+            </div>
+
+            <!-- Review & rate -->
+            <div id="reviewView" class="view hidden">
+              <div class="view-top">
+                <button class="button-text back-link" id="reviewBackButton" type="button">‹ Back</button>
+                <span class="eyebrow" id="reviewLabel">Sleep complete</span>
+              </div>
+              <p class="result-line">You <span id="reviewVerb">slept</span> <strong id="reviewDuration">--</strong></p>
+              <p class="hint hidden" id="staleReviewHint">That's a long session. Check the wake time below is when you actually woke up.</p>
+
+              <details class="disclosure" id="reviewDetails">
+                <summary>Adjust times or add a note</summary>
+                <div class="stack">
+                  <div class="field-row">
+                    <label class="field">
+                      <span>Start</span>
+                      <input id="reviewStartInput" type="datetime-local">
+                    </label>
+                    <label class="field">
+                      <span>Wake</span>
+                      <input id="reviewWakeInput" type="datetime-local">
+                    </label>
+                  </div>
+                  <div class="chip-row" id="wakeAdjustRow" aria-label="Quick wake time adjustments">
+                    <button type="button" class="chip" data-adjust-minutes="-15">−15m</button>
+                    <button type="button" class="chip" data-adjust-minutes="-30">−30m</button>
+                    <button type="button" class="chip" data-adjust-minutes="-60">−1h</button>
+                    <button type="button" class="chip" data-adjust-minutes="-120">−2h</button>
+                    <button type="button" class="chip" data-adjust-minutes="-240">−4h</button>
+                    <button type="button" class="chip" data-adjust-now="true">Now</button>
+                  </div>
+                  <label class="field">
+                    <span>Note</span>
+                    <input id="reviewNoteInput" type="text" maxlength="80" placeholder="late coffee, woke once…">
+                  </label>
+                  <div class="field">
+                    <span>Tags</span>
+                    <div class="chip-row" id="tagRow"></div>
+                  </div>
+                </div>
+              </details>
+
+              <p class="question">How was it?</p>
+              <div class="quality-grid" id="reviewQualityGrid"></div>
+            </div>
+
+            <!-- Morning routine -->
+            <div id="morningView" class="view hidden">
+              <span class="eyebrow">Asa · Morning reset</span>
+              <h2 class="view-title" id="morningHeading"></h2>
+              <div class="task-list" id="morningTaskList"></div>
+              <p class="routine-status" id="morningStatus">Tick each one, then leave the phone here.</p>
+              <button class="button button-text" id="morningSkipButton" type="button">Skip for today</button>
+            </div>
+          </section>
+
+          <article class="card insight-card" id="debtCard"></article>
+          <article class="card insight-card recap-card hidden" id="todayMonthCard"></article>
+          <article class="card insight-card recap-card hidden" id="todayRecapCard"></article>
+        </section>
+
+        <!-- ===== Trends ===== -->
+        <section class="tab-panel hidden" data-panel="trends" aria-labelledby="trendsTitle">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Trends</p>
+              <h2 id="trendsTitle">Last 7 nights</h2>
+            </div>
+            <button class="icon-button" id="refreshButton" type="button" aria-label="Refresh">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+            </button>
+          </div>
+
+          <p class="inline-message hidden" id="dashboardError" role="alert"></p>
+
+          <div class="tile-grid" id="summaryTiles"></div>
+
+          <article class="card panel">
+            <div class="panel-head">
+              <h3>Nights</h3>
+              <span class="muted small" id="nightsMeta"></span>
+            </div>
+            <div class="bars" id="nightBars"></div>
+          </article>
+
+          <article class="card panel">
+            <div class="panel-head">
+              <h3>Compared with the 7 nights before</h3>
+            </div>
+            <dl class="trend-list" id="trendList"></dl>
+            <p class="insight" id="insightText"></p>
+          </article>
+
+          <article class="card insight-card recap-card hidden" id="trendsRecapCard"></article>
+          <article class="card insight-card recap-card hidden" id="trendsMonthCard"></article>
+          <article class="card insight-card" id="chronotypeCard"></article>
+
+          <article class="card panel">
+            <div class="panel-head">
+              <h3>Calendar</h3>
+              <span class="muted small" id="calendarRange"></span>
+            </div>
+            <div class="calendar-scroll">
+              <div class="calendar" id="calendar"></div>
+            </div>
+            <div class="day-detail" id="dayDetail"><p class="muted small">Tap a day to see details.</p></div>
+            <div class="legend" aria-hidden="true">
+              <span><i class="level-0"></i>None</span>
+              <span><i class="level-1"></i>&lt;5h</span>
+              <span><i class="level-2"></i>5–7h</span>
+              <span><i class="level-3"></i>7h–goal</span>
+              <span><i class="level-4"></i>Goal</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===== Journal ===== -->
+        <section class="tab-panel hidden" data-panel="journal" aria-labelledby="journalTitle">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Nikki · 日記</p>
+              <h2 id="journalTitle">Journal</h2>
+            </div>
+            <span class="muted small" id="journalStats"></span>
+          </div>
+          <div class="memories" id="memories"></div>
+          <article class="card insight-card hidden" id="moodCard"></article>
+          <label class="field">
+            <span class="visually-hidden">Search your journal</span>
+            <input id="journalSearch" type="search" placeholder="Search your entries…">
+          </label>
+          <div class="journal" id="journalList"></div>
+        </section>
+      </div>
+    </main>
+
+    <nav class="tab-bar hidden" id="tabBar" aria-label="Sections">
+      <button type="button" data-tab="today" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>
+        <span>Today</span>
+      </button>
+      <button type="button" data-tab="trends">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V10"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>
+        <span>Trends</span>
+      </button>
+      <button type="button" data-tab="journal">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 8h6"/></svg>
+        <span>Journal</span>
+      </button>
+    </nav>
+
+    <!-- Settings -->
+    <dialog class="sheet" id="settingsSheet" aria-labelledby="settingsTitle">
+      <div class="sheet-top">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-button" type="button" data-close-sheet aria-label="Close">✕</button>
+      </div>
+      <div class="stack">
+        <div class="setting">
+          <div>
+            <span class="setting-label">Profile</span>
+            <strong id="settingsProfile">--</strong>
+          </div>
+          <button class="button button-secondary button-sm" id="logoutButton" type="button">Log out</button>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Sleep goal (hours)</span>
+            <input id="goalInput" type="number" min="4" max="12" step="0.25" inputmode="decimal">
+          </label>
+          <label class="field">
+            <span>Usual wake time</span>
+            <input id="wakeTimeInput" type="time">
+          </label>
+        </div>
+        <div class="setting">
+          <div>
+            <strong>Routines &amp; journal</strong>
+            <small id="routinesSummary">Night questions, stretches, morning tasks.</small>
+          </div>
+          <button class="button button-secondary button-sm" id="editRoutinesButton" type="button">Edit</button>
+        </div>
+        <div class="field">
+          <span>Theme</span>
+          <div class="theme-grid" id="themeGrid" role="group" aria-label="Theme"></div>
+        </div>
+        <label class="setting switch">
+          <span><strong>Night dim</strong><small>Darker, warmer screen from 21:00 to 05:00.</small></span>
+          <input id="dimToggle" type="checkbox" role="switch">
+        </label>
+        <p class="muted small" id="backendStatus">Backend: checking…</p>
+      </div>
+    </dialog>
+
+    <!-- Routines editor -->
+    <dialog class="sheet sheet-tall" id="routinesSheet" aria-labelledby="routinesTitle">
+      <div class="sheet-top">
+        <h2 id="routinesTitle">Routines</h2>
+        <button class="icon-button" type="button" data-close-sheet aria-label="Close">✕</button>
+      </div>
+      <form class="stack" id="routinesForm" novalidate>
+        <p class="muted small">One item per line. Changes sync to your Google Sheet backend, so they're kept if you clear this browser.</p>
+
+        <h3 class="sheet-section">Yoru · Night</h3>
+        <label class="setting switch">
+          <span><strong>Night routine before sleep</strong><small>Off: "Start sleep" starts tracking straight away.</small></span>
+          <input name="nightEnabled" type="checkbox" role="switch">
+        </label>
+        <label class="setting switch">
+          <span><strong>Mood check-in</strong><small>Optional one-tap mood before the journal question.</small></span>
+          <input name="mood" type="checkbox" role="switch">
+        </label>
+        <label class="setting switch">
+          <span><strong>Journal question</strong><small>One question each night, never the same one twice in a row.</small></span>
+          <input name="reflection" type="checkbox" role="switch">
+        </label>
+        <label class="field">
+          <span>Minimum words before you can start</span>
+          <input name="minWords" type="number" min="0" max="100" inputmode="numeric">
+        </label>
+        <label class="field">
+          <span>Journal questions <em class="count" data-count-for="prompts"></em></span>
+          <textarea name="prompts" rows="9"></textarea>
+        </label>
+        <label class="field">
+          <span>Calming stretches (one picked each night; empty to skip) <em class="count" data-count-for="stretches"></em></span>
+          <textarea name="stretches" rows="5"></textarea>
+        </label>
+        <label class="field">
+          <span>Night checklist (always shown)</span>
+          <textarea name="checklist" rows="3"></textarea>
+        </label>
+
+        <h3 class="sheet-section">Asa · Morning</h3>
+        <label class="setting switch">
+          <span><strong>Morning routine after waking</strong><small>Shown after you save a night.</small></span>
+          <input name="morningEnabled" type="checkbox" role="switch">
+        </label>
+        <label class="field">
+          <span>Heading</span>
+          <input name="heading" type="text" maxlength="120">
+        </label>
+        <label class="field">
+          <span>Morning tasks (always shown)</span>
+          <textarea name="tasks" rows="3"></textarea>
+        </label>
+        <label class="field">
+          <span>Exercises (a few picked at random) <em class="count" data-count-for="exercises"></em></span>
+          <textarea name="exercises" rows="6"></textarea>
+        </label>
+        <label class="field">
+          <span>Exercises per morning</span>
+          <input name="exerciseCount" type="number" min="0" max="10" inputmode="numeric">
+        </label>
+
+        <p class="inline-message hidden" id="routinesStatus" role="alert"></p>
+        <button class="button button-primary" id="routinesSaveButton" type="submit">Save routines</button>
+        <button class="button button-danger" id="routinesResetButton" type="button">Reset to defaults</button>
+      </form>
+    </dialog>
+
+    <!-- Log a past sleep or nap -->
+    <dialog class="sheet" id="logPastSheet" aria-labelledby="logPastTitle">
+      <div class="sheet-top">
+        <h2 id="logPastTitle">Log past</h2>
+        <button class="icon-button" type="button" data-close-sheet aria-label="Close">✕</button>
+      </div>
+      <form class="stack" id="logPastForm" novalidate>
+        <div class="segmented" role="radiogroup" aria-label="Entry type">
+          <label><input type="radio" name="logPastType" value="sleep" checked><span>Night sleep</span></label>
+          <label><input type="radio" name="logPastType" value="nap"><span>Nap</span></label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Start</span>
+            <input id="logPastStart" type="datetime-local" required>
+          </label>
+          <label class="field">
+            <span>Wake</span>
+            <input id="logPastWake" type="datetime-local" required>
+          </label>
+        </div>
+        <p class="muted small" id="logPastDuration"></p>
+        <p class="inline-message hidden" id="logPastStatus" role="alert"></p>
+        <button class="button button-primary" type="submit">Continue</button>
+      </form>
+    </dialog>
+
+    <!-- Edit an entry -->
+    <dialog class="sheet" id="editSheet" aria-labelledby="editTitle">
+      <div class="sheet-top">
+        <h2 id="editTitle">Edit entry</h2>
+        <button class="icon-button" type="button" data-close-sheet aria-label="Close">✕</button>
+      </div>
+      <form class="stack" id="editForm" novalidate>
+        <div class="field-row">
+          <label class="field">
+            <span>Start</span>
+            <input id="editStartInput" type="datetime-local" required>
+          </label>
+          <label class="field">
+            <span>Wake</span>
+            <input id="editWakeInput" type="datetime-local" required>
+          </label>
+        </div>
+        <p class="muted small" id="editDuration"></p>
+        <div class="field">
+          <span>Quality</span>
+          <div class="quality-grid compact" id="editQualityGrid"></div>
+        </div>
+        <label class="field">
+          <span>Note</span>
+          <input id="editNoteInput" type="text" maxlength="120">
+        </label>
+        <p class="inline-message hidden" id="editStatus" role="alert"></p>
+        <button class="button button-primary" id="editSaveButton" type="submit">Save changes</button>
+        <button class="button button-danger" id="editDeleteButton" type="button">Delete entry</button>
+      </form>
+    </dialog>
+
+    <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
+    <script type="module" src="js/main.js"></script>
+    <!-- If the app never starts, say why instead of spinning forever.
+         Browsers block JS modules on file:// pages, so opening index.html
+         directly can't work; it needs GitHub Pages or a local server. -->
+    <script>
+      (function () {
+        var help = document.getElementById("bootHelp");
+        var message = location.protocol === "file:"
+          ? "This page was opened as a file, so the browser blocks the app's scripts. Run \"npm run serve\" in the project folder and open http://127.0.0.1:4173 instead (or use the GitHub Pages link)."
+          : "The app is taking too long to start. Try reloading the page.";
+        setTimeout(function () {
+          var boot = document.getElementById("bootView");
+          if (!boot || boot.classList.contains("hidden")) return;
+          help.textContent = message;
+          help.classList.remove("hidden");
+        }, location.protocol === "file:" ? 0 : 8000);
+      })();
+    </script>
   </body>
 </html>

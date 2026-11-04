@@ -1,0 +1,183 @@
+/* Design tokens. Each theme only swaps these values; no component CSS
+   or JS knows which theme is active.
+
+   Yoru (夜, night) is the default: deep indigo (ai-iro), a gold moon,
+   vermillion (shu-iro) seal accents and Japanese mincho headings, which
+   iPhones and Macs ship with. */
+
+:root {
+  color-scheme: dark;
+
+  --font-body: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", Georgia, serif;
+  --font-numeric: var(--font-body);
+
+  --radius-lg: 26px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+  --space: 16px;
+
+  --bg: #0b1020;
+  --bg-image:
+    radial-gradient(circle at 82% -4%, rgba(232, 196, 124, 0.16), transparent 22rem),
+    radial-gradient(circle at 8% 30%, rgba(143, 184, 200, 0.09), transparent 26rem),
+    linear-gradient(170deg, #0b1020 0%, #121a36 55%, #19173a 100%);
+  /* Seigaiha (青海波) waves, barely visible. */
+  --overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cg fill='none' stroke='%23f3ecdf' stroke-opacity='0.035'%3E%3Cpath d='M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 24px;
+
+  --card: rgba(18, 24, 48, 0.8);
+  --surface: rgba(243, 236, 223, 0.05);
+  --surface-strong: rgba(243, 236, 223, 0.09);
+  --line: rgba(232, 214, 170, 0.12);
+  --input-bg: rgba(6, 9, 20, 0.6);
+
+  --text: #f3ecdf;
+  --muted: #b9b6c9;
+  --soft: #8d8faa;
+  --accent: #e8c47c;
+  --accent-2: #8fb8c8;
+  --on-accent: #1a1406;
+  --good: #9ccfa8;
+  --warn: #e8a87c;
+  --danger: #e4644a;
+  --seal: #d4523a;
+  --on-seal: #fff6ec;
+  /* Accent used as text colour; can differ from --accent on light themes. */
+  --accent-text: var(--accent);
+  --sheet-bg: color-mix(in srgb, var(--bg) 70%, #1c2233);
+  --toast-bg: color-mix(in srgb, var(--bg) 55%, #2a3044);
+  --toast-text: var(--text);
+
+  --heat-0: rgba(243, 236, 223, 0.06);
+  --heat-1: #2a3358;
+  --heat-2: #3e5486;
+  --heat-3: #6f8fb8;
+  --heat-4: #e8c47c;
+
+  /* Crescent moon: a gold disc with an offset circle masked out. */
+  --orb: radial-gradient(circle at 38% 42%, #fff4d6, #e8c47c 58%, #b88f4a);
+  --orb-mask: radial-gradient(circle at 70% 32%, transparent 0 40%, #000 41%);
+
+  --shadow: 0 22px 60px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="asa"] {
+  /* Asa (朝, morning): washi paper, sumi ink and a rising red sun. */
+  color-scheme: light;
+
+  --bg: #f3ede2;
+  --bg-image:
+    radial-gradient(circle at 85% -6%, rgba(212, 82, 58, 0.14), transparent 20rem),
+    radial-gradient(circle at 10% 20%, rgba(127, 169, 184, 0.14), transparent 24rem),
+    linear-gradient(175deg, #f7f2e9 0%, #efe7da 100%);
+  --overlay: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cg fill='none' stroke='%232b2620' stroke-opacity='0.035'%3E%3Cpath d='M0 24a24 24 0 0 1 48 0M8 24a16 16 0 0 1 32 0M16 24a8 8 0 0 1 16 0M-24 12a24 24 0 0 1 48 0M24 12a24 24 0 0 1 48 0'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 48px 24px;
+
+  --card: rgba(255, 252, 246, 0.86);
+  --surface: rgba(43, 38, 32, 0.045);
+  --surface-strong: rgba(43, 38, 32, 0.085);
+  --line: rgba(43, 38, 32, 0.12);
+  --input-bg: #fffdf8;
+
+  --text: #2b2620;
+  --muted: #574f45;
+  --soft: #6b6155;
+  --accent: #d9a54a;
+  --accent-2: #8fb4c2;
+  --accent-text: #8a5a12;
+  --on-accent: #211a0e;
+  --good: #2f7148;
+  --warn: #a2531a;
+  --danger: #b23a24;
+  --seal: #c8442e;
+  --on-seal: #fff8ef;
+  --sheet-bg: #fbf8f2;
+  --toast-bg: #2b2620;
+  --toast-text: #f7f2e9;
+
+  --heat-0: rgba(43, 38, 32, 0.06);
+  --heat-1: #dcd6e6;
+  --heat-2: #b3bfd8;
+  --heat-3: #7f9cc0;
+  --heat-4: #d9a54a;
+
+  /* A rising sun instead of the moon. */
+  --orb: radial-gradient(circle at 40% 38%, #f08a6c, #d4523a 55%, #b23a24);
+  --orb-mask: none;
+
+  --shadow: 0 16px 40px rgba(80, 60, 30, 0.12);
+}
+
+:root[data-theme="sakura"] {
+  --bg: #17121d;
+  --bg-image:
+    radial-gradient(circle at 18% 4%, rgba(255, 198, 221, 0.22), transparent 20rem),
+    radial-gradient(circle at 82% 10%, rgba(203, 184, 255, 0.2), transparent 22rem),
+    linear-gradient(160deg, #17121d 0%, #2a2034 52%, #3a283d 100%);
+  --overlay: none;
+  --card: rgba(45, 36, 55, 0.78);
+  --surface: rgba(255, 255, 255, 0.06);
+  --surface-strong: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 214, 232, 0.14);
+  --text: #fff3fb;
+  --muted: #e8bedb;
+  --soft: #bc91b2;
+  --accent: #ffc6dd;
+  --accent-2: #cbb8ff;
+  --on-accent: #2a1626;
+  --good: #b6e3c6;
+  --warn: #ffb59a;
+  --danger: #ff8fab;
+  --seal: #e2557a;
+  --heat-0: rgba(255, 255, 255, 0.1);
+  --heat-1: #6b526d;
+  --heat-2: #a06f94;
+  --heat-3: #cbb8ff;
+  --heat-4: #ffc6dd;
+  --orb: radial-gradient(circle at 38% 42%, #fff0f6, #ffc6dd 58%, #d68fb3);
+}
+
+:root[data-theme="tva"] {
+  --font-body: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-display: var(--font-body);
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
+
+  --bg: #0f0b07;
+  --bg-image:
+    radial-gradient(circle at 18% 8%, rgba(255, 159, 46, 0.18), transparent 20rem),
+    radial-gradient(circle at 82% 12%, rgba(246, 208, 115, 0.1), transparent 22rem),
+    linear-gradient(160deg, #070503 0%, #161008 48%, #2a1607 100%);
+  --overlay:
+    linear-gradient(rgba(255, 180, 82, 0.05) 50%, rgba(0, 0, 0, 0.08) 50%) 0 0 / 100% 4px,
+    radial-gradient(circle at center, transparent 55%, rgba(0, 0, 0, 0.32) 100%);
+
+  --card: rgba(36, 24, 13, 0.86);
+  --surface: rgba(255, 159, 46, 0.07);
+  --surface-strong: rgba(255, 159, 46, 0.13);
+  --line: rgba(255, 159, 46, 0.22);
+  --input-bg: rgba(15, 10, 5, 0.8);
+
+  --text: #ffe8bc;
+  --muted: #d6a866;
+  --soft: #b08650;
+  --accent: #ff9f2e;
+  --accent-2: #f6d073;
+  --on-accent: #1d1003;
+  --good: #f6d073;
+  --warn: #ff9f2e;
+  --danger: #ff704a;
+  --seal: #ff9f2e;
+  --on-seal: #1d1003;
+
+  --heat-0: rgba(255, 159, 46, 0.09);
+  --heat-1: #4b2a13;
+  --heat-2: #85501f;
+  --heat-3: #c77725;
+  --heat-4: #ffb13d;
+
+  --orb:
+    radial-gradient(circle, transparent 46%, rgba(255, 159, 46, 0.9) 47%, rgba(255, 159, 46, 0.9) 49%, transparent 50%),
+    radial-gradient(circle, rgba(255, 177, 61, 0.55), rgba(255, 120, 20, 0.08) 60%, transparent 62%);
+  --orb-mask: none;
+}
